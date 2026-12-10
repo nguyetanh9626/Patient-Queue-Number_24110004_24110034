@@ -1,0 +1,38 @@
+# AWS credentials / keys - KHÔNG BAO GIỜ commit
+.aws/
+credentials
+*.pem
+*.ppk
+*.key
+labsuser*
+.env
+.env.*
+*secret*
+*.tfstate
+*.tfstate.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Build / SAM
+.aws-sam/
+build/
+dist/
+
+# Office lock files, OS files
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.bkp
+*.dtmp
