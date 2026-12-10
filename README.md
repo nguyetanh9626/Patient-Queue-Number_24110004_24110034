@@ -28,10 +28,9 @@ API Gateway (REST + WebSocket), AWS Lambda, Amazon DynamoDB, Amazon SNS, Amazon 
 
 ```
 ├── README.md
-├── docs/                 Tài liệu: tổng quan, dịch vụ, kiến trúc, tagging, báo cáo tuần, khai báo AI
+├── docs/                 Tài liệu: tổng quan, dịch vụ, kiến trúc, tagging, báo cáo tuần, khai báo AI, phụ lục (nhật ký công việc, phân công)
 ├── architecture/         Sơ đồ kiến trúc (.drawio + .png)
 ├── aws/                  Danh sách tài nguyên, ghi chú triển khai, script CLI
-├── worklog/              Worklog từng tuần (.xlsx)
 └── evidence/Week1/       Ảnh chụp / output CLI làm minh chứng
 ```
 
@@ -39,7 +38,7 @@ API Gateway (REST + WebSocket), AWS Lambda, Amazon DynamoDB, Amazon SNS, Amazon 
 
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
-| Week 1 | Tìm hiểu dịch vụ, thiết kế kiến trúc, Git, tagging plan, tạo tài nguyên đầu tiên | Đang làm – xem [docs/Week1_Report.md](docs/Week1_Report.md) |
+| Week 1 | Tìm hiểu dịch vụ, thiết kế kiến trúc, Git, tagging plan, tạo tài nguyên đầu tiên | Hoàn thành – xem [docs/Week1_Report.md](docs/Week1_Report.md) |
 | Week 2 | Xây dựng chức năng chính (API, Lambda, DynamoDB, WebSocket, SNS) | Chưa bắt đầu |
 | Week 3 | Tích hợp, bảo mật, CloudWatch, IaC | Chưa bắt đầu |
 | Week 4 | Kiểm thử, chi phí, dọn dẹp, báo cáo, demo | Chưa bắt đầu |
