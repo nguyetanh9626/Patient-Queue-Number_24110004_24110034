@@ -1,0 +1,122 @@
+
+=================== 1. THOI GIAN - ACCOUNT ID - REGION ===================
+UTC        : 2026-12-09 11:23:33
+Viet Nam   : 2026-12-09 18:23:33
+Region     : us-east-1
+----------------------------------------------------------------------------------------------------------
+|                                            GetCallerIdentity                                           |
++---------+----------------------------------------------------------------------------------------------+
+|  Account|  040942503357                                                                                |
+|  Arn    |  arn:aws:sts::040942503357:assumed-role/voclabs/user5762828=24110004@student.hcmute.edu.vn   |
+|  UserId |  AROAQTCC5AW6W6X3F7Y7V:user5762828=24110004@student.hcmute.edu.vn                            |
++---------+----------------------------------------------------------------------------------------------+
+Account ID : 040942503357
+
+=================== 2. IAM LabRole (chi kiem tra, khong tao role moi) ===================
+----------------------------------------------------------
+|                         GetRole                        |
++------------+-------------------------------------------+
+|  Arn       |  arn:aws:iam::040942503357:role/LabRole   |
+|  CreateDate|  2026-12-09T11:12:06+00:00                |
+|  RoleName  |  LabRole                                  |
++------------+-------------------------------------------+
+Instance profile gan voi LabRole:
+LabInstanceProfile
+
+=================== 3. VPC HIEN CO ===================
+------------------------------------------------------------------------------
+|                                DescribeVpcs                                |
++---------------+------------+-------+------------+--------------------------+
+|     Cidr      | IsDefault  | Name  |   State    |          VpcId           |
++---------------+------------+-------+------------+--------------------------+
+|  172.31.0.0/16|  True      |  None |  available |  vpc-0086653603a1bb696   |
++---------------+------------+-------+------------+--------------------------+
+--------------------------------------------------------------
+|                       DescribeSubnets                      |
++------------+------------------+----------------------------+
+|     AZ     |      Cidr        |         SubnetId           |
++------------+------------------+----------------------------+
+|  us-east-1a|  172.31.80.0/20  |  subnet-0bffe09fbf8d8b35c  |
+|  us-east-1f|  172.31.64.0/20  |  subnet-02dcdaf4d67e01e7d  |
+|  us-east-1e|  172.31.48.0/20  |  subnet-0ba923c0f5c337b52  |
+|  us-east-1c|  172.31.32.0/20  |  subnet-0dee15b969103a692  |
+|  us-east-1d|  172.31.0.0/20   |  subnet-071ebf455a442d8e7  |
+|  us-east-1b|  172.31.16.0/20  |  subnet-0fede0a7d0bd38e09  |
++------------+------------------+----------------------------+
+Khong tao VPC moi (CREATE_VPC=no): Lambda/API Gateway/DynamoDB/SNS/S3 khong can VPC rieng.
+
+=================== 4. S3 BUCKET CHO DU AN ===================
+Ten bucket : pqs-web-040942503357-us-east-1
+{
+    "Location": "/pqs-web-040942503357-us-east-1",
+    "BucketArn": "arn:aws:s3:::pqs-web-040942503357-us-east-1"
+}
+Da tao bucket.
+- Bat Block Public Access
+- Bat ma hoa mac dinh SSE-S3 (AES256)
+
+=================== 5. GAN TAG Project / Owner ===================
+Da gan tag cho bucket.
+
+=================== 6. KIEM TRA TRANG THAI SAU KHI TAO ===================
+-- Location
+{
+    "LocationConstraint": null
+}
+-- Tags
+-------------------------------------
+|         GetBucketTagging          |
++-----------------------------------+
+||             TagSet              ||
+|+----------+----------------------+|
+||    Key   |        Value         ||
+|+----------+----------------------+|
+||  Project |  PatientQueueSystem  ||
+||  Owner   |  PhanMinhNguyetAnh   ||
+|+----------+----------------------+|
+-- Encryption
+{
+    "ServerSideEncryptionConfiguration": {
+        "Rules": [
+            {
+                "ApplyServerSideEncryptionByDefault": {
+                    "SSEAlgorithm": "AES256"
+                },
+                "BucketKeyEnabled": false,
+                "BlockedEncryptionTypes": {
+                    "EncryptionType": [
+                        "SSE-C"
+                    ]
+                }
+            }
+        ]
+    }
+}
+-- Public access block
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+-- Tai nguyen co tag Project=PatientQueueSystem:
+[
+    {
+        "ARN": "arn:aws:s3:::pqs-web-040942503357-us-east-1",
+        "Tags": [
+            {
+                "Key": "Project",
+                "Value": "PatientQueueSystem"
+            },
+            {
+                "Key": "Owner",
+                "Value": "PhanMinhNguyetAnh"
+            }
+        ]
+    }
+]
+
+=================== XONG - 2026-12-09 18:23:49 (gio VN) ===================
+Nho: Actions > Download file de tai file output ve, luu vao evidence/Week1/
