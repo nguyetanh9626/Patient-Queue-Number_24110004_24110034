@@ -44,12 +44,15 @@ Mỗi ảnh phải thấy được **Account ID** (menu tài khoản góc phải
 |---|---|---|
 | `01_account_region.png` | Console, mở menu tài khoản góc phải để thấy Account ID + Region | `evidence/Week1/AWS_Account_Region/` |
 | `02_cloudshell_identity.png` | CloudShell sau phần “1. THOI GIAN - ACCOUNT ID - REGION” | `evidence/Week1/AWS_Account_Region/` |
-| `03_iam_labrole.png` | IAM → Roles → LabRole (thấy ARN) | `evidence/Week1/IAM/` |
-| `04_vpc_list.png` | VPC → Your VPCs | `evidence/Week1/VPC/` |
+| `03_iam_labrole.png` | IAM → Roles → LabRole (thấy ARN, LabInstanceProfile) | `evidence/Week1/IAM/` |
+| `03b_labrole_trust.png` | IAM → Roles → LabRole → tab Trust relationships | `evidence/Week1/IAM/` |
+| `04_vpc_cidr_default.png` | VPC → Your VPCs (thấy CIDR `172.31.0.0/16`, Default VPC = Yes) | `evidence/Week1/VPC/` |
 | `05_s3_bucket.png` | S3 → Buckets (thấy bucket `pqs-web-...`, Region) | `evidence/Week1/S3/` |
-| `06_s3_properties.png` | Bucket → Properties (Encryption) và Permissions (Block public access) | `evidence/Week1/S3/` |
+| `06a_s3_block_public.png` | Bucket → Permissions → Block public access | `evidence/Week1/S3/` |
+| `06b_s3_encryption.png` | Bucket → Properties → Default encryption (SSE-S3) | `evidence/Week1/S3/` |
 | `07_s3_tags.png` | Bucket → Properties → Tags (thấy `Project`, `Owner`) | `evidence/Week1/Tags/` |
-| `08_tag_editor.png` | Resource Groups & Tag Editor → tìm `Project = PatientQueueSystem` | `evidence/Week1/Tags/` |
+| `08_tag_filter_cli.png` | CloudShell: `aws resourcegroupstaggingapi get-resources` lọc theo `Project = PatientQueueSystem` | `evidence/Week1/Tags/` |
+| `08a_resource_explorer_access_denied.png` | Resource Explorer (Tag Editor) báo lỗi không có quyền | `evidence/Week1/Tags/` |
 | `week1_output_*.txt` | Output của script trong CloudShell | `evidence/Week1/` |
 
 **Kiểm tra trước khi commit:** script không in Access Key/Secret Key, nhưng vẫn nên mở file output ra xem lại một lượt trước khi đưa vào Git.
@@ -78,4 +81,8 @@ aws ec2 delete-vpc --vpc-id <vpc-id>
 
 | Ngày | Lỗi | Cách xử lý |
 |---|---|---|
-| | *(ghi lại khi chạy thật)* | |
+| 09/12/2026 | Không biết cách lấy file output của script ra khỏi CloudShell | Dùng *Actions → Download file* trong CloudShell, lưu vào `evidence/Week1/` |
+| 09/12/2026 | Chụp minh chứng lần đầu trên tài khoản Lab riêng của Ngân (`262570104434`) nên không thấy bucket của dự án | Mỗi sinh viên có tài khoản Learner Lab riêng. Nhóm thống nhất dùng tài khoản `040942503357` của Nguyệt Anh làm tài khoản chung và chụp lại |
+| 09/12/2026 | Tag Editor (nay nằm trong AWS Resource Explorer) báo lỗi `not authorized to perform: resource-explorer-2:Search` (ảnh `08a_resource_explorer_access_denied.png`) | Learner Lab không cấp quyền này. Dùng lệnh `aws resourcegroupstaggingapi get-resources` trong CloudShell để lọc theo tag (ảnh `08_tag_filter_cli.png`) |
+
+Script `week1_setup.sh` chạy ngày 09/12/2026 không báo lỗi. Riêng phần mã hóa của bucket có thêm `BlockedEncryptionTypes: SSE-C` dù script không cấu hình mục này. Đây không phải lỗi mà là mặc định mới của AWS cho bucket mới, và không ảnh hưởng vì dự án dùng SSE-S3.
