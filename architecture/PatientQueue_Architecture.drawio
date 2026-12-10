@@ -1,0 +1,217 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="pqs-v1" name="Architecture v1">
+    <mxGraphModel dx="1659" dy="975" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c11" parent="1" style="text;html=1;fontSize=20;align=left;verticalAlign=middle;fontColor=#232F3E;" value="&lt;b&gt;Real-Time Patient Queue Number System – Kiến trúc v1 (Week 1)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="40" width="900" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" parent="1" style="points=[];outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=13;fontStyle=1;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;" value="AWS Cloud (AWS Academy Learner Lab)" vertex="1">
+          <mxGeometry height="860" width="1290" x="290" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" parent="1" style="points=[];outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_region;strokeColor=#00A4A6;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;dashed=1;" value="Region: us-east-1 (N. Virginia)" vertex="1">
+          <mxGeometry height="800" width="1250" x="310" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF4E5;strokeColor=#ED7100;dashed=1;verticalAlign=top;align=center;fontSize=12;fontColor=#ED7100;fontStyle=1;arcSize=4;" value="Lambda functions (Python) – chạy bằng IAM LabRole" vertex="1">
+          <mxGeometry height="640" width="250" x="640" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F9EDFA;strokeColor=#C925D1;dashed=1;verticalAlign=top;align=center;fontSize=12;fontColor=#C925D1;fontStyle=1;arcSize=4;" value="Amazon DynamoDB (On-Demand)" vertex="1">
+          <mxGeometry height="640" width="230" x="980" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#232F3E;shape=mxgraph.aws4.mobile_client;" value="&lt;b&gt;Bệnh nhân&lt;/b&gt;&lt;br&gt;Kiosk / điện thoại&lt;br&gt;(lấy số, xem thời gian chờ)" vertex="1">
+          <mxGeometry height="78" width="46" x="110" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#232F3E;shape=mxgraph.aws4.users;" value="&lt;b&gt;Nhân viên y tế&lt;/b&gt;&lt;br&gt;Trang quản lý quầy&lt;br&gt;(gọi số tiếp theo)" vertex="1">
+          <mxGeometry height="70" width="70" x="100" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#232F3E;shape=mxgraph.aws4.client;" value="&lt;b&gt;Màn hình phòng chờ&lt;/b&gt;&lt;br&gt;Hiển thị số đang gọi&lt;br&gt;theo thời gian thực" vertex="1">
+          <mxGeometry height="66" width="70" x="100" y="690" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#232F3E;shape=mxgraph.aws4.mobile_client;" value="&lt;b&gt;Điện thoại / Email&lt;br&gt;bệnh nhân&lt;/b&gt;&lt;br&gt;Nhận thông báo&lt;br&gt;sắp đến lượt" vertex="1">
+          <mxGeometry height="70" width="40" x="1440" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="c20" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#7AA116;resIcon=mxgraph.aws4.s3;" value="&lt;b&gt;Amazon S3&lt;/b&gt;&lt;br&gt;Bucket chứa web tĩnh:&lt;br&gt;kiosk, staff, display" vertex="1">
+          <mxGeometry height="64" width="64" x="380" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#E7157B;resIcon=mxgraph.aws4.api_gateway;" value="&lt;b&gt;API Gateway – REST API&lt;/b&gt;&lt;br&gt;POST /tickets&lt;br&gt;GET /queues/{id}&lt;br&gt;POST /queues/{id}/call-next" vertex="1">
+          <mxGeometry height="64" width="64" x="420" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#E7157B;resIcon=mxgraph.aws4.api_gateway;" value="&lt;b&gt;API Gateway – WebSocket&lt;/b&gt;&lt;br&gt;$connect / $disconnect&lt;br&gt;đẩy số đang gọi (wss://)" vertex="1">
+          <mxGeometry height="64" width="64" x="420" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#ED7100;shape=mxgraph.aws4.lambda_function;" value="&lt;b&gt;TakeNumber&lt;/b&gt;&lt;br&gt;cấp số mới" vertex="1">
+          <mxGeometry height="56" width="56" x="737" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#ED7100;shape=mxgraph.aws4.lambda_function;" value="&lt;b&gt;GetQueueStatus&lt;/b&gt;&lt;br&gt;vị trí + thời gian chờ" vertex="1">
+          <mxGeometry height="56" width="56" x="737" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#ED7100;shape=mxgraph.aws4.lambda_function;" value="&lt;b&gt;CallNext&lt;/b&gt;&lt;br&gt;gọi số, cập nhật trạng thái" vertex="1">
+          <mxGeometry height="56" width="56" x="737" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#ED7100;shape=mxgraph.aws4.lambda_function;" value="&lt;b&gt;WsConnection&lt;/b&gt;&lt;br&gt;lưu / xóa connectionId" vertex="1">
+          <mxGeometry height="56" width="56" x="737" y="730" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#C925D1;resIcon=mxgraph.aws4.dynamodb;" value="&lt;b&gt;Bảng Queues&lt;/b&gt;&lt;br&gt;bộ đếm số, số đang gọi,&lt;br&gt;thời gian khám TB" vertex="1">
+          <mxGeometry height="56" width="56" x="1067" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#C925D1;resIcon=mxgraph.aws4.dynamodb;" value="&lt;b&gt;Bảng Tickets&lt;/b&gt;&lt;br&gt;phiếu: số, trạng thái,&lt;br&gt;giờ lấy / giờ gọi" vertex="1">
+          <mxGeometry height="56" width="56" x="1067" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="c29" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#C925D1;resIcon=mxgraph.aws4.dynamodb;" value="&lt;b&gt;Bảng Connections&lt;/b&gt;&lt;br&gt;connectionId của&lt;br&gt;màn hình đang mở" vertex="1">
+          <mxGeometry height="56" width="56" x="1067" y="730" as="geometry" />
+        </mxCell>
+        <mxCell id="c30" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;fillColor=#E7157B;resIcon=mxgraph.aws4.sns;" value="&lt;b&gt;Amazon SNS&lt;/b&gt;&lt;br&gt;Topic thông báo&lt;br&gt;“sắp đến lượt”" vertex="1">
+          <mxGeometry height="64" width="64" x="1290" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" parent="1" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;fillColor=#DD344C;shape=mxgraph.aws4.role;" value="&lt;b&gt;IAM LabRole&lt;/b&gt;&lt;br&gt;(role có sẵn, không tạo mới)" vertex="1">
+          <mxGeometry height="34" width="60" x="1290" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" edge="1" parent="1" source="c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#7F7F7F;fontSize=11;fontColor=#7F7F7F;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c16" value="① tải giao diện web">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="133" y="152" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c33" edge="1" parent="1" source="c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#7F7F7F;fontSize=11;fontColor=#7F7F7F;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" target="c17" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="168" />
+              <mxPoint x="250" y="487" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c34" edge="1" parent="1" source="c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#7F7F7F;fontSize=11;fontColor=#7F7F7F;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" target="c18" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="168" />
+              <mxPoint x="250" y="706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c35" edge="1" parent="1" source="c16" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="c21" value="② POST /tickets (lấy số)&lt;br&gt;③ GET /queues/{id}">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="289" />
+              <mxPoint x="300" y="416" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c36" edge="1" parent="1" source="c21" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c23" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="560" y="416" />
+              <mxPoint x="560" y="298" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c37" edge="1" parent="1" source="c21" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c24" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" edge="1" parent="1" source="c23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c27" value="② tăng bộ đếm (atomic)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" edge="1" parent="1" source="c23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="c28" value="② lưu phiếu mới">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="940" y="312" />
+              <mxPoint x="940" y="484" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c40" edge="1" parent="1" source="c24" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#1A73E8;fontSize=11;fontColor=#1A73E8;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c28" value="③ đọc">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="428" />
+              <mxPoint x="960" y="498" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c41" edge="1" parent="1" source="c17" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2E7D32;fontSize=11;fontColor=#2E7D32;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="c21" value="⑤ POST /call-next">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" edge="1" parent="1" source="c21" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2E7D32;fontSize=11;fontColor=#2E7D32;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c25" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="560" y="448" />
+              <mxPoint x="560" y="558" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c43" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2E7D32;fontSize=11;fontColor=#2E7D32;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="c28" value="⑤ cập nhật trạng thái">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="558" />
+              <mxPoint x="960" y="512" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c44" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#2E7D32;fontSize=11;fontColor=#2E7D32;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="c27" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="920" y="544" />
+              <mxPoint x="920" y="322" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c45" edge="1" parent="1" source="c18" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6A1B9A;fontSize=11;fontColor=#6A1B9A;labelBackgroundColor=#ffffff;startArrow=block;startFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c22" value="④ kết nối wss://&lt;br&gt;⑥ nhận số đang gọi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c46" edge="1" parent="1" source="c22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6A1B9A;fontSize=11;fontColor=#6A1B9A;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c26" value="④ $connect / $disconnect">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="732" />
+              <mxPoint x="600" y="758" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c47" edge="1" parent="1" source="c26" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6A1B9A;fontSize=11;fontColor=#6A1B9A;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c29" value="④ lưu / xóa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c48" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6A1B9A;fontSize=11;fontColor=#6A1B9A;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.9;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="c29" value="⑥ đọc danh sách kết nối">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1000" y="580" />
+              <mxPoint x="1000" y="744" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c49" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#6A1B9A;fontSize=11;fontColor=#6A1B9A;labelBackgroundColor=#ffffff;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" target="c22" value="⑥ postToConnection&lt;br&gt;(đẩy số mới)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="620" y="575" />
+              <mxPoint x="620" y="716" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c50" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#C62828;fontSize=11;fontColor=#C62828;labelBackgroundColor=#ffffff;exitX=1;exitY=0.65;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c30" value="⑦ publish khi còn ≤ 3 lượt">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="566" />
+              <mxPoint x="930" y="620" />
+              <mxPoint x="1250" y="620" />
+              <mxPoint x="1250" y="502" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c51" edge="1" parent="1" source="c30" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#C62828;fontSize=11;fontColor=#C62828;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c19" value="⑦ SMS / Email">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" edge="1" parent="1" source="c31" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#DD344C;fontSize=11;fontColor=#DD344C;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.92;entryY=0;entryDx=0;entryDy=0;" target="c14" value="Lambda dùng LabRole&lt;br&gt;làm execution role">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="870" y="167" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c53" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#232F3E;fontSize=11;align=left;verticalAlign=top;spacing=8;arcSize=6;" value="&lt;b&gt;Luồng xử lý&lt;/b&gt;&lt;br&gt;① Người dùng mở trang web tĩnh lưu trên S3.&lt;br&gt;② Bệnh nhân lấy số → Lambda TakeNumber tăng bộ đếm trong Queues và ghi phiếu vào Tickets.&lt;br&gt;③ Bệnh nhân xem vị trí và thời gian chờ ước tính = số người phía trước × thời gian khám TB.&lt;br&gt;④ Màn hình mở kết nối WebSocket, connectionId được lưu vào Connections.&lt;br&gt;⑤ Nhân viên bấm “Gọi số tiếp theo” → Lambda CallNext cập nhật Tickets và Queues.&lt;br&gt;⑥ CallNext gửi số mới tới tất cả màn hình đang kết nối qua WebSocket.&lt;br&gt;⑦ CallNext publish lên SNS để báo bệnh nhân còn ≤ 3 lượt nữa là đến." vertex="1">
+          <mxGeometry height="210" width="320" x="1240" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="c54" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#F9A825;fontSize=10;align=left;verticalAlign=top;spacing=8;arcSize=6;" value="&lt;b&gt;Ghi chú&lt;/b&gt;&lt;br&gt;• Kiến trúc serverless: không dùng EC2, không cần NAT Gateway.&lt;br&gt;• Màu mũi tên: xanh dương = lấy số, xanh lá = gọi số,&lt;br&gt;&amp;nbsp;&amp;nbsp;tím = WebSocket, đỏ = thông báo SNS, xám = tải web.&lt;br&gt;• Tài nguyên gắn tag Project=PatientQueueSystem, Owner=&amp;lt;tên SV&amp;gt;." vertex="1">
+          <mxGeometry height="115" width="260" x="20" y="835" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
