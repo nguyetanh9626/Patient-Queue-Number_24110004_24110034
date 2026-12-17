@@ -1,0 +1,63 @@
+
+=================== THOI GIAN / ACCOUNT ===================
+Viet Nam: 2026-12-16 14:11:44  API: https://414ygqbd1a.execute-api.us-east-1.amazonaws.com/prod
+040942503357
+
+=================== TC05 - REST: lay so (POST /queues/noi-tong-quat/tickets) ===================
+> POST /queues/noi-tong-quat/tickets {"notify":true}
+{"ticketId": "noi-tong-quat-5", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 5, "displayNumber": "NTQ-005", "status": "WAITING", "createdAt": "2026-12-16T07:11:45Z", "currentNumber": 2, "currentDisplay": "NTQ-002", "peopleAhead": 2, "estimatedWaitMinutes": 20, "avgServiceMinutes": 10, "duplicate": false, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 201
+
+=================== TC05b - Retry cung requestId -> tra lai phieu cu (duplicate=true) ===================
+> POST /queues/noi-tong-quat/tickets {"requestId":"test-1797405106"}
+{"ticketId": "noi-tong-quat-6", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 6, "displayNumber": "NTQ-006", "status": "WAITING", "createdAt": "2026-12-16T07:11:46Z", "currentNumber": 2, "currentDisplay": "NTQ-002", "peopleAhead": 3, "estimatedWaitMinutes": 30, "avgServiceMinutes": 10, "duplicate": false, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 201
+> POST /queues/noi-tong-quat/tickets {"requestId":"test-1797405106"}
+{"ticketId": "noi-tong-quat-6", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 6, "displayNumber": "NTQ-006", "status": "WAITING", "createdAt": "2026-12-16T07:11:46Z", "currentNumber": 2, "currentDisplay": "NTQ-002", "peopleAhead": 3, "estimatedWaitMinutes": 30, "avgServiceMinutes": 10, "duplicate": true, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 200
+
+=================== TC06 - REST: danh sach phong kham + hang doi ===================
+> GET /queues 
+{"queues": [{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "prefix": "NTQ", "isOpen": true, "avgServiceMinutes": 10}, {"queueId": "nhi", "queueName": "Nhi khoa", "room": "Phòng 102", "prefix": "NHI", "isOpen": true, "avgServiceMinutes": 8}, {"queueId": "tai-mui-hong", "queueName": "Tai Mũi Họng", "room": "Phòng 201", "prefix": "TMH", "isOpen": true, "avgServiceMinutes": 12}]}
+< HTTP 200
+> GET /queues/noi-tong-quat 
+{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "currentNumber": 2, "currentDisplay": "NTQ-002", "lastIssued": 6, "waitingCount": 4, "waiting": [{"ticketNumber": 3, "displayNumber": "NTQ-003"}, {"ticketNumber": 4, "displayNumber": "NTQ-004"}, {"ticketNumber": 5, "displayNumber": "NTQ-005"}, {"ticketNumber": 6, "displayNumber": "NTQ-006"}], "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 40, "lastCalledAt": "2026-12-16T07:06:45Z"}
+< HTTP 200
+
+=================== TC06b - GET /tickets/{ticketId} va /statistics ===================
+> GET /tickets/noi-tong-quat-1 
+{"ticketId": "noi-tong-quat-1", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "ticketNumber": 1, "displayNumber": "NTQ-001", "status": "COMPLETED", "createdAt": "2026-12-16T07:03:28Z", "calledAt": "2026-12-16T07:03:32Z", "currentNumber": 2, "currentDisplay": "NTQ-002", "peopleAhead": 0, "estimatedWaitMinutes": 0, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 200
+> GET /queues/noi-tong-quat/statistics 
+{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "totalIssued": 6, "totalTickets": 6, "byStatus": {"WAITING": 4, "CALLED": 1, "COMPLETED": 1, "SKIPPED": 0}, "currentNumber": 2, "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 40}
+< HTTP 200
+
+=================== TC04b - Du lieu khong hop le (mong doi 400/404) ===================
+> POST /queues/KHONG-HOP-LE/tickets 
+{"error": "queueId không hợp lệ"}
+< HTTP 400
+> POST /queues/khong-ton-tai/tickets 
+{"error": "Không tìm thấy phòng khám 'khong-ton-tai'"}
+< HTTP 404
+> POST /queues/nhi/tickets {not json
+{"error": "Body phải là JSON hợp lệ"}
+< HTTP 400
+> GET /tickets/abc 
+{"error": "ticketId không hợp lệ, ví dụ đúng: noi-tong-quat-12"}
+< HTTP 400
+> POST /queues/nhi/call-next {"action":"xoa"}
+{"error": "action phải là 'complete' hoặc 'skip'"}
+< HTTP 400
+
+=================== TC08a - Goi so tiep theo (POST /queues/noi-tong-quat/call-next) ===================
+> POST /queues/noi-tong-quat/call-next {"action":"complete"}
+{"called": {"ticketId": "noi-tong-quat-3", "ticketNumber": 3, "displayNumber": "NTQ-003"}, "previous": {"ticketNumber": 2, "status": "COMPLETED"}, "queue": {"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "currentNumber": 3, "currentDisplay": "NTQ-003", "lastIssued": 6, "waitingCount": 3, "waiting": [{"ticketNumber": 4, "displayNumber": "NTQ-004"}, {"ticketNumber": 5, "displayNumber": "NTQ-005"}, {"ticketNumber": 6, "displayNumber": "NTQ-006"}], "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 30, "lastCalledAt": "2026-12-16T07:11:47Z"}, "websocket": {"sent": 0, "removed": 0}, "notified": ["NTQ-005"]}
+< HTTP 200
+
+=================== TC03 - ATOMIC COUNTER: 20 request lay so dong thoi (10 song song) vao tai-mui-hong ===================
+HTTP 201: 20 / 20   (cac ma khac: )
+So da cap: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+So bi trung: 0
+KET QUA TC03: PASS (khong trung so)
+
+=================== XONG - 2026-12-16 14:11:49 (gio VN) ===================

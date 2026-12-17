@@ -1,0 +1,43 @@
+
+=================== 1. THOI GIAN - ACCOUNT ID - REGION ===================
+UTC      : 2026-12-16 06:39:58
+Viet Nam : 2026-12-16 13:39:58
+Region   : us-east-1
+----------------------------------------------------------------------------------------------------------
+|                                            GetCallerIdentity                                           |
++---------+----------------------------------------------------------------------------------------------+
+|  Account|  040942503357                                                                                |
+|  Arn    |  arn:aws:sts::040942503357:assumed-role/voclabs/user5762828=24110004@student.hcmute.edu.vn   |
+|  UserId |  AROAQTCC5AW6W6X3F7Y7V:user5762828=24110004@student.hcmute.edu.vn                            |
++---------+----------------------------------------------------------------------------------------------+
+arn:aws:iam::040942503357:role/LabRole
+
+=================== 2. KIEM TRA BUCKET WEEK 1 ===================
+{
+    "BucketArn": "arn:aws:s3:::pqs-web-040942503357-us-east-1",
+    "BucketRegion": "us-east-1",
+    "AccessPointAlias": false
+}
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+
+=================== 3. DONG GOI LAMBDA (upload zip vao s3://pqs-web-040942503357-us-east-1/deploy/) ===================
+Uploading to deploy/e64c51b1b8d4cbf4094a8c15041a25fc  11709 / 11709.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file /tmp/pqs-packaged.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file /tmp/pqs-packaged.yaml --stack-name <YOUR STACK NAME>
+
+=================== 4. TAO / CAP NHAT STACK pqs-week2 (co the mat 5-15 phut neu tao CloudFront) ===================
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+
+aws: [ERROR]: Failed to create/update the stack. Run the following command
+to fetch the list of events leading up to the failure
+aws cloudformation describe-stack-events --stack-name pqs-week2

@@ -1,0 +1,100 @@
+
+=================== 1. THOI GIAN - ACCOUNT ID - REGION ===================
+UTC      : 2026-12-16 06:52:37
+Viet Nam : 2026-12-16 13:52:37
+Region   : us-east-1
+----------------------------------------------------------------------------------------------------------
+|                                            GetCallerIdentity                                           |
++---------+----------------------------------------------------------------------------------------------+
+|  Account|  040942503357                                                                                |
+|  Arn    |  arn:aws:sts::040942503357:assumed-role/voclabs/user5762828=24110004@student.hcmute.edu.vn   |
+|  UserId |  AROAQTCC5AW6W6X3F7Y7V:user5762828=24110004@student.hcmute.edu.vn                            |
++---------+----------------------------------------------------------------------------------------------+
+arn:aws:iam::040942503357:role/LabRole
+
+=================== 2. KIEM TRA BUCKET WEEK 1 ===================
+{
+    "BucketArn": "arn:aws:s3:::pqs-web-040942503357-us-east-1",
+    "BucketRegion": "us-east-1",
+    "AccessPointAlias": false
+}
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+
+=================== 3. DONG GOI LAMBDA (upload zip vao s3://pqs-web-040942503357-us-east-1/deploy/) ===================
+
+Successfully packaged artifacts and wrote output template to file /tmp/pqs-packaged.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file /tmp/pqs-packaged.yaml --stack-name <YOUR STACK NAME>
+
+=================== 4. TAO / CAP NHAT STACK pqs-week2 (co the mat 5-15 phut neu tao CloudFront) ===================
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - pqs-week2
+81xuii
+
+=================== 5. NAP DU LIEU MAU (chi khi bang pqs-Queues dang rong) ===================
+{
+    "UnprocessedItems": {}
+}
+Da nap 3 phong kham mau.
+--------------------------------------------------------------
+|                            Scan                            |
++---------+-------------+------------------+-----------------+
+| current | lastIssued  |      name        |     queueId     |
++---------+-------------+------------------+-----------------+
+|  0      |  0          |  Nhi khoa        |  nhi            |
+|  0      |  0          |  Nội tổng quát  |  noi-tong-quat  |
+|  0      |  0          |  Tai Mũi Họng    |  tai-mui-hong   |
++---------+-------------+------------------+-----------------+
+
+=================== 6. UPLOAD GIAO DIEN WEB vao s3://pqs-web-040942503357-us-east-1/web/ ===================
+Completed 2.1 KiB/23.7 KiB (32.5 KiB/s) with 8 file(s) remainingupload: frontend/assets/api.js to s3://pqs-web-040942503357-us-east-1/web/assets/api.js
+Completed 2.1 KiB/23.7 KiB (32.5 KiB/s) with 7 file(s) remainingCompleted 9.4 KiB/23.7 KiB (144.6 KiB/s) with 7 file(s) remainingupload: frontend/assets/style.css to s3://pqs-web-040942503357-us-east-1/web/assets/style.css
+Completed 9.4 KiB/23.7 KiB (144.6 KiB/s) with 6 file(s) remainingCompleted 9.6 KiB/23.7 KiB (136.0 KiB/s) with 6 file(s) remainingupload: frontend/config.js to s3://pqs-web-040942503357-us-east-1/web/config.js
+Completed 9.6 KiB/23.7 KiB (136.0 KiB/s) with 5 file(s) remainingCompleted 13.0 KiB/23.7 KiB (158.9 KiB/s) with 5 file(s) remainingupload: frontend/staff.html to s3://pqs-web-040942503357-us-east-1/web/staff.html
+Completed 13.0 KiB/23.7 KiB (158.9 KiB/s) with 4 file(s) remainingCompleted 15.6 KiB/23.7 KiB (186.4 KiB/s) with 4 file(s) remainingupload: frontend/display.html to s3://pqs-web-040942503357-us-east-1/web/display.html
+Completed 15.6 KiB/23.7 KiB (186.4 KiB/s) with 3 file(s) remainingCompleted 16.6 KiB/23.7 KiB (186.9 KiB/s) with 3 file(s) remainingupload: frontend/index.html to s3://pqs-web-040942503357-us-east-1/web/index.html
+Completed 16.6 KiB/23.7 KiB (186.9 KiB/s) with 2 file(s) remainingCompleted 19.1 KiB/23.7 KiB (204.8 KiB/s) with 2 file(s) remainingupload: frontend/ticket.html to s3://pqs-web-040942503357-us-east-1/web/ticket.html
+Completed 19.1 KiB/23.7 KiB (204.8 KiB/s) with 1 file(s) remainingCompleted 23.7 KiB/23.7 KiB (249.1 KiB/s) with 1 file(s) remainingupload: frontend/kiosk.html to s3://pqs-web-040942503357-us-east-1/web/kiosk.html
+2026-12-16 06:54:00       2122 web/assets/api.js
+2026-12-16 06:54:00       7483 web/assets/style.css
+2026-12-16 06:54:00        235 web/config.js
+2026-12-16 06:54:00       2736 web/display.html
+2026-12-16 06:54:00       1025 web/index.html
+2026-12-16 06:54:00       4688 web/kiosk.html
+2026-12-16 06:54:00       3421 web/staff.html
+2026-12-16 06:54:00       2555 web/ticket.html
+
+=================== 7. KET QUA ===================
+REST API     : https://414ygqbd1a.execute-api.us-east-1.amazonaws.com/prod
+WebSocket    : wss://08zltz3wki.execute-api.us-east-1.amazonaws.com/prod
+SNS topic    : arn:aws:sns:us-east-1:040942503357:pqs-notify
+Website      : '(khong dung CloudFront - xem README muc chay giao dien tren may)'
+Nho mo email va bam 'Confirm subscription' cua AWS Notifications.
+Tai nguyen co tag Project=PatientQueueSystem:
+arn:aws:apigateway:us-east-1::/apis/08zltz3wki/stages/prod
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Connections
+arn:aws:lambda:us-east-1:040942503357:function:pqs-GetQueue
+arn:aws:lambda:us-east-1:040942503357:function:pqs-GetTicket
+arn:aws:apigateway:us-east-1::/apis/08zltz3wki
+arn:aws:apigateway:us-east-1::/restapis/414ygqbd1a
+arn:aws:s3:::pqs-web-040942503357-us-east-1
+arn:aws:sns:us-east-1:040942503357:pqs-notify
+arn:aws:apigateway:us-east-1::/restapis/414ygqbd1a/stages/prod
+arn:aws:lambda:us-east-1:040942503357:function:pqs-WebSocketConnect
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Tickets
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Queues
+arn:aws:lambda:us-east-1:040942503357:function:pqs-CreateTicket
+arn:aws:lambda:us-east-1:040942503357:function:pqs-CallNext
+arn:aws:lambda:us-east-1:040942503357:function:pqs-WebSocketDisconnect
+arn:aws:cloudformation:us-east-1:040942503357:stack/pqs-week2/4b4c3790-f91d-11f1-9be5-0e3535c62795
+
+=================== XONG - 2026-12-16 13:54:01 (gio VN) ===================
