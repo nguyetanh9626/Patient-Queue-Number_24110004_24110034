@@ -1,0 +1,501 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Patient Queue System - Week 2: DynamoDB, Lambda (LabRole), API Gateway REST + WebSocket,
+  SNS, CloudFront (OAC) cho bucket web S3 da tao o Week 1. Khong tao IAM role/user nao.
+  Trien khai bang aws/deployment-scripts/deploy.sh (chay trong CloudShell).
+
+Parameters:
+  WebBucketName:
+    Type: String
+    Description: Bucket S3 da tao o Week 1 (pqs-web-<AccountId>-us-east-1). Template KHONG tao lai bucket.
+  StageName:
+    Type: String
+    Default: prod
+  NotifyEmail:
+    Type: String
+    Default: ""
+    Description: Email nhan thong bao thu nghiem SNS (de trong = khong tao subscription). Khong commit email vao Git.
+  EnableCloudFront:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: Learner Lab chan cloudfront:CreateOriginAccessControl va OAI (16/12/2026) nen mac dinh false; giao dien chay tren may ca nhan.
+  OwnerAnh:
+    Type: String
+    Default: PhanMinhNguyetAnh
+  OwnerNgan:
+    Type: String
+    Default: NguyenBaoNgan
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref NotifyEmail, ""]]
+  UseCloudFront: !Equals [!Ref EnableCloudFront, "true"]
+
+Resources:
+  # ------------------------------------------------------------------ DynamoDB (Ngan)
+  QueuesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: pqs-Queues
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: queueId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: queueId, KeyType: HASH }
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  TicketsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: pqs-Tickets
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: queueId, AttributeType: S }
+        - { AttributeName: ticketNumber, AttributeType: N }
+      KeySchema:
+        - { AttributeName: queueId, KeyType: HASH }
+        - { AttributeName: ticketNumber, KeyType: RANGE }
+      TimeToLiveSpecification:          # chi ban ghi chong trung REQ#... co expiresAt
+        AttributeName: expiresAt
+        Enabled: true
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: pqs-Connections
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: connectionId, AttributeType: S }
+        - { AttributeName: queueId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: connectionId, KeyType: HASH }
+      GlobalSecondaryIndexes:           # tim cac man hinh dang xem 1 phong kham
+        - IndexName: queueId-index
+          KeySchema:
+            - { AttributeName: queueId, KeyType: HASH }
+          Projection: { ProjectionType: KEYS_ONLY }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  # ------------------------------------------------------------------ SNS (Ngan)
+  NotifyTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: pqs-notify
+      DisplayName: PatientQueue
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  NotifyEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties:
+      TopicArn: !Ref NotifyTopic
+      Protocol: email
+      Endpoint: !Ref NotifyEmail
+
+  # ------------------------------------------------------------------ Lambda (dung LabRole)
+  # Ca 6 function dung chung 1 goi code (thu muc lambda/), chi khac Handler.
+  CreateTicketFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-CreateTicket
+      Description: "POST /queues/{queueId}/tickets - cap so bang atomic counter, luu phieu"
+      Runtime: python3.12
+      Handler: create_ticket.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  GetQueueFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-GetQueue
+      Description: "GET /queues, /queues/{queueId}, /queues/{queueId}/statistics"
+      Runtime: python3.12
+      Handler: get_queue.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  GetTicketFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-GetTicket
+      Description: "GET /tickets/{ticketId} - trang thai phieu, thoi gian cho uoc tinh"
+      Runtime: python3.12
+      Handler: get_ticket.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  CallNextFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-CallNext
+      Description: "POST /queues/{queueId}/call-next - goi so, day WebSocket, publish SNS"
+      Runtime: python3.12
+      Handler: call_next.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 15
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          NOTIFY_AHEAD: "3"
+          WS_ENDPOINT: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  WsConnectFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-WebSocketConnect
+      Description: "WebSocket $connect - luu connectionId + queueId"
+      Runtime: python3.12
+      Handler: ws_connect.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  WsDisconnectFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-WebSocketDisconnect
+      Description: "WebSocket $disconnect - xoa connectionId"
+      Runtime: python3.12
+      Handler: ws_disconnect.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          QUEUES_TABLE: !Ref QueuesTable
+          TICKETS_TABLE: !Ref TicketsTable
+          CONNECTIONS_TABLE: !Ref ConnectionsTable
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  # ------------------------------------------------------------------ REST API (Anh)
+  RestApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: pqs-rest-api
+      EndpointConfiguration: { Types: [REGIONAL] }
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+      Body:
+        openapi: 3.0.1
+        info: { title: pqs-rest-api, version: "1.0" }
+        x-amazon-apigateway-gateway-responses:   # loi do API Gateway tra ve cung co CORS
+          DEFAULT_4XX:
+            responseParameters: { gatewayresponse.header.Access-Control-Allow-Origin: "'*'" }
+          DEFAULT_5XX:
+            responseParameters: { gatewayresponse.header.Access-Control-Allow-Origin: "'*'" }
+        paths:
+          /queues:
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
+          /queues/{queueId}:
+            parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
+          /queues/{queueId}/statistics:
+            parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
+          /queues/{queueId}/tickets:
+            parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
+            post:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CreateTicketFunction.Arn}/invocations
+            options:                       # preflight CORS cho POST tu trinh duyet
+              responses:
+                "200":
+                  description: CORS preflight
+                  headers:
+                    Access-Control-Allow-Origin: { schema: { type: string } }
+                    Access-Control-Allow-Methods: { schema: { type: string } }
+                    Access-Control-Allow-Headers: { schema: { type: string } }
+              x-amazon-apigateway-integration:
+                type: mock
+                requestTemplates: { application/json: '{"statusCode": 200}' }
+                responses:
+                  default:
+                    statusCode: "200"
+                    responseParameters:
+                      method.response.header.Access-Control-Allow-Origin: "'*'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+          /queues/{queueId}/call-next:
+            parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
+            post:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CallNextFunction.Arn}/invocations
+            options:
+              responses:
+                "200":
+                  description: CORS preflight
+                  headers:
+                    Access-Control-Allow-Origin: { schema: { type: string } }
+                    Access-Control-Allow-Methods: { schema: { type: string } }
+                    Access-Control-Allow-Headers: { schema: { type: string } }
+              x-amazon-apigateway-integration:
+                type: mock
+                requestTemplates: { application/json: '{"statusCode": 200}' }
+                responses:
+                  default:
+                    statusCode: "200"
+                    responseParameters:
+                      method.response.header.Access-Control-Allow-Origin: "'*'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+          /tickets/{ticketId}:
+            parameters: [{ name: ticketId, in: path, required: true, schema: { type: string } }]
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetTicketFunction.Arn}/invocations
+
+  RestDeployment:
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      RestApiId: !Ref RestApi
+
+  RestStage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId: !Ref RestApi
+      DeploymentId: !Ref RestDeployment
+      StageName: !Ref StageName
+      MethodSettings:                    # gioi han request de khong vuot 10 Lambda dong thoi
+        - { ResourcePath: "/*", HttpMethod: "*", ThrottlingRateLimit: 20, ThrottlingBurstLimit: 10 }
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  CreateTicketPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref CreateTicketFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+  GetQueuePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GetQueueFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+  GetTicketPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GetTicketFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+  CallNextPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref CallNextFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+
+  # ------------------------------------------------------------------ WebSocket API (Ngan)
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: pqs-ws-api
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+      Tags:
+        Project: PatientQueueSystem
+        Owner: !Ref OwnerNgan
+
+  WsConnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsConnectFunction.Arn}/invocations
+  WsDisconnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsDisconnectFunction.Arn}/invocations
+
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      Target: !Sub integrations/${WsConnectIntegration}
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${WsDisconnectIntegration}
+
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [WsConnectRoute, WsDisconnectRoute]
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref StageName
+      AutoDeploy: true
+      Tags:
+        Project: PatientQueueSystem
+        Owner: !Ref OwnerNgan
+
+  WsConnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsConnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+  WsDisconnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsDisconnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  # ------------------------------------------------------------------ CloudFront + OAC (Anh)
+  # Bucket van giu Block Public Access. Chi CloudFront (dung OAC) doc duoc thu muc web/.
+  WebOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: UseCloudFront
+    Properties:
+      OriginAccessControlConfig:
+        Name: pqs-web-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: UseCloudFront
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: pqs-web (Patient Queue System)
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: pqs-web-s3
+            DomainName: !Sub ${WebBucketName}.s3.${AWS::Region}.amazonaws.com
+            OriginPath: /web
+            OriginAccessControlId: !GetAtt WebOac.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: pqs-web-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad   # Managed-CachingDisabled: sua web thay ngay
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: UseCloudFront
+    Properties:
+      Bucket: !Ref WebBucketName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOACReadWebOnly
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub arn:aws:s3:::${WebBucketName}/web/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}
+
+Outputs:
+  RestApiUrl:
+    Value: !Sub https://${RestApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  RestApiId:
+    Value: !Ref RestApi
+  WebSocketUrl:
+    Value: !Sub wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
+  WebsiteUrl:
+    Condition: UseCloudFront
+    Value: !Sub https://${WebDistribution.DomainName}
+  TopicArn:
+    Value: !Ref NotifyTopic
