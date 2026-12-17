@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý hàng đợi – Nhân viên y tế</title>
+  <link rel="stylesheet" href="../assets/style.css?v=7">
+</head>
+<body class="staff">
+  <aside class="sidebar">
+    <a class="brand" href="../index.html">
+      <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+      <span><b>Patient Queue System</b><small>Nhân viên y tế</small></span>
+    </a>
+    <nav aria-label="Chức năng">
+      <a href="#overview" data-nav="overview"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#grid"/></svg>Tổng quan</a>
+      <a href="#queue" data-nav="queue"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#list"/></svg>Quản lý hàng đợi</a>
+      <a href="#clinics" data-nav="clinics"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Quản lý phòng khám</a>
+      <a href="#stats" data-nav="stats"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#chart"/></svg>Thống kê lượt khám</a>
+      <span title="Chưa có API quản lý ca trực – thuộc Week 3"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#clock"/></svg>Cài đặt ca trực<small>Week 3</small></span>
+    </nav>
+    <div class="foot">Dữ liệu thật từ API Gateway → Lambda → DynamoDB.<br><a href="../display/index.html" target="_blank" rel="noopener">Mở màn hình gọi số</a></div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <h1 id="title">Tổng quan</h1>
+      <span class="spacer"></span>
+      <span class="meta" id="updated">Đang tải…</span>
+      <span class="conn meta" id="conn" hidden></span>
+      <button class="btn ghost small" id="reload" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#refresh"/></svg>Tải lại</button>
+      <span class="meta clock" id="clock"></span>
+    </header>
+
+    <main>
+      <p class="notice warn"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg>
+        <span>Trang này <b>chưa có xác thực</b>: API quản lý chưa được bảo vệ, ai có đường dẫn đều thao tác được. Chỉ dùng trên máy nội bộ để thử nghiệm; không đưa trang này lên S3. Đăng nhập và phân quyền thật thuộc phần bảo mật Week 3.</span></p>
+
+      <div id="state"></div>
+
+      <!-- ============ Tổng quan ============ -->
+      <section data-view="overview" hidden>
+        <div class="kpis" id="ov-kpis"></div>
+        <div class="grid-2" style="margin-top:1.25rem">
+          <div class="card">
+            <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#bell"/></svg>Thông báo<span class="right">trong phiên làm việc này</span></h2>
+            <ul class="feed" id="feed"><li class="muted">Chưa có thông báo.</li></ul>
+          </div>
+          <div class="card">
+            <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Tình trạng các phòng khám</h2>
+            <div class="scroll" style="max-height:none"><table class="tbl" id="ov-table"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Quản lý hàng đợi ============ -->
+      <section data-view="queue" hidden>
+        <div class="toolbar">
+          <label>Phòng khám<select id="queue"></select></label>
+          <a class="btn navy outline small" id="openDisplay" href="#" target="_blank" rel="noopener">Mở màn hình gọi số</a>
+        </div>
+        <div class="kpis" id="q-kpis" style="margin-top:1rem"></div>
+        <div class="grid-2" style="margin-top:1.25rem">
+          <div class="card">
+            <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#megaphone"/></svg>Số đang phục vụ</h2>
+            <p class="serving-num" id="s-number">—</p>
+            <p><span class="badge" id="s-badge">–</span> <span class="muted" id="s-time"></span></p>
+            <div class="actions">
+              <button class="btn primary" id="b-next" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#megaphone"/></svg><span>Gọi số tiếp theo</span></button>
+              <button class="btn navy outline" id="b-skip" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#skip"/></svg>Bỏ qua lượt</button>
+              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#repeat"/></svg>Gọi lại</button>
+              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#check"/></svg>Hoàn thành riêng</button>
+              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#pause"/></svg>Tạm dừng / mở lại</button>
+            </div>
+            <p class="todo-note"><b>Gọi số tiếp theo</b>: ghi số đang phục vụ là <i>Hoàn thành</i> rồi gọi số kế. <b>Bỏ qua lượt</b>: ghi số đang phục vụ là <i>vắng mặt</i> rồi gọi số kế. Hai thao tác này có khóa chống gọi trùng ở backend.<br>
+              <svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg> <b>Gọi lại</b>, <b>Hoàn thành riêng</b>, <b>Tạm dừng / mở lại</b>: backend chưa có API, chưa hoạt động (xem <code>docs/API_Contract.md</code> mục 7).</p>
+            <div class="notice" id="msg" role="status" aria-live="polite"></div>
+          </div>
+          <div class="card">
+            <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#ticket"/></svg>Danh sách phiếu<span class="right" id="t-note"></span></h2>
+            <div class="filters" role="group" aria-label="Lọc theo trạng thái">
+              <button class="chip" type="button" data-filter="ALL" aria-pressed="true">Tất cả</button>
+              <button class="chip" type="button" data-filter="WAITING" aria-pressed="false">Đang chờ</button>
+              <button class="chip" type="button" data-filter="CALLED" aria-pressed="false">Đã gọi / đang phục vụ</button>
+              <button class="chip" type="button" data-filter="COMPLETED" aria-pressed="false">Hoàn thành</button>
+              <button class="chip" type="button" data-filter="SKIPPED" aria-pressed="false">Bỏ qua</button>
+              <label class="search"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg><span class="sr" style="position:absolute;left:-9999px">Tìm mã phiếu</span><input id="search" type="search" placeholder="Tìm mã phiếu hoặc số"></label>
+            </div>
+            <div class="scroll" id="t-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Quản lý phòng khám ============ -->
+      <section data-view="clinics" hidden>
+        <div class="card">
+          <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Phòng khám<span class="right">dữ liệu bảng pqs-Queues</span></h2>
+          <div class="scroll" style="max-height:none"><table class="tbl" id="cl-table"></table></div>
+          <p class="todo-note"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg> Thêm/sửa phòng khám, đổi thời gian khám trung bình, tạm dừng/mở lại nhận số: chưa có API (Week 3). Thuộc tính <code>isOpen</code> đã có trong DynamoDB và API lấy số đã kiểm tra nó (trả 409 khi tạm dừng).</p>
+        </div>
+      </section>
+
+      <!-- ============ Thống kê ============ -->
+      <section data-view="stats" hidden>
+        <div class="card">
+          <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#chart"/></svg>Lượt khám theo phòng khám<span class="right">GET /queues/{id}/statistics</span></h2>
+          <div class="scroll" style="max-height:none"><table class="tbl" id="st-table"></table></div>
+        </div>
+        <div class="card">
+          <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#clock"/></svg>Hôm nay theo ca<span class="right" id="sh-note"></span></h2>
+          <div class="scroll" style="max-height:none"><table class="tbl" id="sh-table"></table></div>
+          <p class="todo-note">Tính trên trình duyệt từ <code>createdAt</code>/<code>calledAt</code> của các phiếu gần nhất (đọc bằng <code>GET /tickets/{id}</code>). Ca: Sáng 07:00–12:00, Chiều 12:00–17:00, Ngoài giờ còn lại. Thống kê đầy đủ theo ngày/ca cần API tổng hợp ở backend (Week 3).</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../config.js"></script>
+  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/staff-dashboard.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Màn hình gọi số – Tai Mũi Họng</title>
+  <link rel="stylesheet" href="../assets/style.css?v=7">
+</head>
+<body class="tv" data-queue="tai-mui-hong">
+  <header class="tv-head">
+    <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+    <h1 id="title">Tai Mũi Họng</h1>
+    <span class="roomtag" id="roomtag"></span>
+    <span class="spacer"></span>
+    <button class="tv-btn" id="sound" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#mute"/></svg><span>Bật âm báo</span></button>
+    <span class="clock" id="clock"></span>
+  </header>
+
+  <main class="tv-main">
+    <section class="now" aria-live="assertive">
+      <p class="label">Mời bệnh nhân số</p>
+      <div class="called idle" id="called">—</div>
+      <p class="announce" id="announce">Đang tải dữ liệu…</p>
+      <p class="when" id="when"></p>
+    </section>
+    <section class="next" aria-label="Số tiếp theo">
+      <h2>Số tiếp theo</h2>
+      <ol class="first" id="first"></ol>
+      <p class="empty" id="empty" hidden>Hiện không có người đang chờ.</p>
+      <div class="stats">
+        <div><b id="count">–</b>người đang chờ</div>
+        <div><b id="avg">–</b>phút/lượt (ước tính)</div>
+      </div>
+    </section>
+    <div class="info-row">
+      <section class="info">
+        <h3><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#info"/></svg>Hướng dẫn</h3>
+        <ol>
+          <li>Theo dõi số của bạn trên màn hình này.</li>
+          <li>Khi đến số, mời vào đúng phòng ghi trên màn hình.</li>
+          <li>Vắng mặt khi được gọi, lượt có thể bị bỏ qua: liên hệ quầy hướng dẫn.</li>
+        </ol>
+      </section>
+      <section class="info" id="notice" aria-live="polite">
+        <h3><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#megaphone"/></svg>Thông báo phòng khám</h3>
+        <p id="noticeText">Phòng khám đang tiếp nhận bệnh nhân bình thường.</p>
+      </section>
+      <section class="info">
+        <h3><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#heart"/></svg>Sức khỏe mỗi ngày</h3>
+        <p id="tip"></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="tv-foot">
+    <span class="conn" id="conn">Đang kết nối…</span>
+    <span id="updated"></span>
+  </footer>
+
+  <script src="../config.js"></script>
+  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/display.js?v=2"></script>
+</body>
+</html>

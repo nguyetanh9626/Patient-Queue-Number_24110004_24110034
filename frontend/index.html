@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Patient Queue System</title>
+  <link rel="stylesheet" href="assets/style.css?v=7">
+</head>
+<body>
+  <header class="appbar">
+    <a class="brand" href="index.html">
+      <svg class="logo" aria-hidden="true"><use href="assets/icons.svg#cross"/></svg>
+      <span><b>Patient Queue System</b><small>Hệ thống số thứ tự khám bệnh</small></span>
+    </a>
+    <span class="spacer"></span>
+    <span class="clock" id="clock"></span>
+  </header>
+
+  <main class="wrap">
+    <section class="home-hero">
+      <h1>Lấy số, gọi số và theo dõi lượt khám theo thời gian thực</h1>
+    </section>
+
+    <nav class="doors" aria-label="Khu vực sử dụng">
+      <a class="door" href="patient/kiosk.html">
+        <span class="who">Người bệnh</span>
+        <h2>Lấy số khám</h2>
+        <p>Chọn chuyên khoa, nhận số thứ tự và xem thời gian chờ ước tính.</p>
+        <span class="btn">Lấy số khám</span>
+      </a>
+      <a class="door staff" href="staff/dashboard.html">
+        <span class="who">Nhân viên y tế</span>
+        <h2>Quản lý hàng đợi</h2>
+        <p>Gọi số tiếp theo, bỏ qua số vắng mặt, xem danh sách chờ và thống kê.</p>
+        <span class="btn blue">Mở bảng quản lý</span>
+      </a>
+      <a class="door tv" href="display/index.html">
+        <span class="who">Màn hình tại phòng chờ</span>
+        <h2>Màn hình gọi số</h2>
+        <p>Hiển thị số đang gọi và các số tiếp theo của từng phòng khám, tự cập nhật.</p>
+        <span class="btn outline">Chọn màn hình</span>
+      </a>
+    </nav>
+  </main>
+
+  <script src="assets/api.js?v=5"></script>
+  <script>
+    startClock($("clock"));
+  </script>
+</body>
+</html>

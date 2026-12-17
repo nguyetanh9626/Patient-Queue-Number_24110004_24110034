@@ -1,0 +1,8 @@
+{
+  "_note": "DỮ LIỆU THỬ NGHIỆM. Dự án chưa có hệ thống đặt lịch thật (ngoài phạm vi môn học). Mã lịch hẹn mẫu chỉ để minh họa luồng 'Đã có lịch hẹn'; không chứa thông tin cá nhân; không lưu lên AWS. Phiếu khám vẫn do API POST /queues/{queueId}/tickets cấp như người đến trực tiếp.",
+  "appointments": [
+    { "code": "LH-TEST-01", "queueId": "noi-tong-quat", "slot": "08:00 – 08:30" },
+    { "code": "LH-TEST-02", "queueId": "nhi",           "slot": "09:00 – 09:30" },
+    { "code": "LH-TEST-03", "queueId": "tai-mui-hong",  "slot": "10:00 – 10:30" }
+  ]
+}

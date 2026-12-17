@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lấy số khám bệnh</title>
+  <script>/* chữ lớn / tương phản cao – áp dụng trước khi vẽ trang */ for (const k of ["big", "hc"]) if (localStorage.getItem("pqs-" + k) === "1") document.documentElement.classList.add(k);</script>
+  <link rel="stylesheet" href="../assets/style.css?v=7">
+</head>
+<body class="patient">
+  <header class="appbar">
+    <a class="brand" href="../index.html">
+      <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+      <span><b>Patient Queue System</b><small>Lấy số khám bệnh</small></span>
+    </a>
+    <span class="area">Người bệnh</span>
+    <span class="spacer"></span>
+    <button class="toggle" id="t-big" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#text"/></svg>Chữ lớn</button>
+    <button class="toggle" id="t-hc" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#contrast"/></svg>Tương phản cao</button>
+    <a class="toggle" href="ticket.html"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg>Tra cứu phiếu</a>
+    <span class="clock" id="clock"></span>
+  </header>
+
+  <main class="wrap">
+    <ol class="stepper" id="stepper" aria-label="Các bước lấy số">
+      <li data-step="mode"><span>1</span>Hình thức khám</li>
+      <li data-step="clinic"><span>2</span>Chọn chuyên khoa</li>
+      <li data-step="confirm"><span>3</span>Xác nhận và lấy số</li>
+      <li data-step="done"><span>4</span>Phiếu khám</li>
+    </ol>
+
+    <!-- Bước 1: hình thức khám -->
+    <section class="panel" id="s-mode">
+      <h2>Bạn đến khám theo hình thức nào?</h2>
+      <p class="lead">Chạm vào một lựa chọn bên dưới.</p>
+      <div class="choices">
+        <button class="choice" id="c-walk" type="button">
+          <svg class="i" aria-hidden="true"><use href="../assets/icons.svg#walk"/></svg>
+          <strong>Đến khám trực tiếp</strong><span>Chưa đặt lịch, chọn chuyên khoa và lấy số ngay.</span>
+        </button>
+        <button class="choice" id="c-appt" type="button">
+          <svg class="i" aria-hidden="true"><use href="../assets/icons.svg#calendar"/></svg>
+          <strong>Đã có lịch hẹn</strong><span>Nhập mã lịch hẹn để lấy số đúng chuyên khoa.</span>
+        </button>
+      </div>
+
+      <form id="apptForm" hidden novalidate>
+        <div class="field">
+          <label for="apptCode">Mã lịch hẹn</label>
+          <div class="row">
+            <input id="apptCode" autocomplete="off" placeholder="Ví dụ: LH-TEST-01" required>
+            <button class="btn" type="submit">Kiểm tra mã</button>
+          </div>
+          <small>Bản thử nghiệm: hệ thống đặt lịch thật chưa có. Mã mẫu dùng thử: <b>LH-TEST-01</b>, <b>LH-TEST-02</b>, <b>LH-TEST-03</b> (dữ liệu thử nghiệm, không phải lịch hẹn thật).</small>
+        </div>
+        <div class="notice" id="apptMsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <!-- Bước 2: chọn chuyên khoa -->
+    <section class="panel" id="s-clinic" hidden>
+      <h2>Chọn chuyên khoa</h2>
+      <p class="lead">Số người đang chờ và thời gian chờ lấy trực tiếp từ hệ thống. Thời gian chỉ mang tính ước tính.</p>
+      <div class="clinics" id="clinics" role="group" aria-label="Danh sách chuyên khoa"></div>
+      <div class="navrow">
+        <button class="btn ghost" type="button" data-back="mode"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#back"/></svg>Quay lại</button>
+      </div>
+    </section>
+
+    <!-- Bước 3: xác nhận -->
+    <section class="panel" id="s-confirm" hidden>
+      <h2>Xác nhận thông tin</h2>
+      <p class="lead">Kiểm tra lại rồi bấm “Lấy số”. Mỗi lần bấm chỉ cấp một phiếu.</p>
+      <div class="confirm-box">
+        <dl>
+          <dt>Hình thức</dt><dd id="cf-mode"></dd>
+          <dt>Chuyên khoa</dt><dd id="cf-clinic"></dd>
+          <dt>Phòng khám</dt><dd id="cf-room"></dd>
+          <dt>Đang chờ</dt><dd id="cf-waiting"></dd>
+          <dt>Chờ ước tính</dt><dd id="cf-wait"></dd>
+        </dl>
+        <button class="btn xl" id="take" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#ticket"/></svg>Lấy số</button>
+      </div>
+      <label class="check"><input type="checkbox" id="notify">
+        <span>Gửi email thông báo thử nghiệm khi còn 3 lượt
+          <small>Bản thử nghiệm: email gửi tới hộp thư của nhóm phát triển đã xác nhận đăng ký SNS, chưa gửi tới email riêng của người bệnh (sẽ làm ở Week 3). Nội dung chỉ có số thứ tự và phòng khám.</small>
+        </span>
+      </label>
+      <div class="notice" id="msg" role="status" aria-live="polite"></div>
+      <div class="navrow">
+        <button class="btn ghost" type="button" id="backFromConfirm"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#back"/></svg>Quay lại</button>
+      </div>
+    </section>
+
+    <!-- Bước 4: phiếu khám điện tử -->
+    <section id="s-done" hidden aria-live="polite">
+      <div class="notice ok"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#check"/></svg><span id="okmsg"></span></div>
+      <div class="result">
+        <div class="slip" id="slip">
+          <div class="slip-head">
+            <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+            <span><b>Patient Queue System</b>Phiếu khám điện tử</span>
+          </div>
+          <p class="clinic-name" id="r-clinic"></p>
+          <p class="room" id="r-room"></p>
+          <p class="number" id="r-number"></p>
+          <p class="code">Mã phiếu: <b id="r-code"></b></p>
+          <dl class="facts">
+            <dt>Thời điểm lấy số</dt><dd id="r-time"></dd>
+            <dt>Vị trí trong hàng đợi</dt><dd id="r-pos"></dd>
+            <dt>Số người phía trước</dt><dd id="r-ahead"></dd>
+            <dt>Thời gian chờ dự kiến</dt><dd id="r-wait"></dd>
+            <dt>Đang gọi</dt><dd id="r-current"></dd>
+            <dt id="r-appt-l" hidden>Lịch hẹn (thử nghiệm)</dt><dd id="r-appt" hidden></dd>
+          </dl>
+          <p class="note">Thời gian chỉ mang tính ước tính = số người phía trước × thời gian khám trung bình của chuyên khoa.</p>
+        </div>
+        <div class="after">
+          <h3>Tiếp theo bạn cần làm gì?</h3>
+          <ol>
+            <li>Giữ lại số thứ tự và mã phiếu (in phiếu hoặc chụp màn hình).</li>
+            <li>Ngồi chờ gần <b id="r-room2"></b>, theo dõi màn hình gọi số.</li>
+            <li>Khi số của bạn hiện trên màn hình, mời vào phòng khám.</li>
+          </ol>
+          <div class="row">
+            <button class="btn outline" id="print" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#printer"/></svg>In phiếu / Lưu PDF</button>
+            <a class="btn outline" id="r-link" href="#"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg>Theo dõi phiếu</a>
+            <button class="btn" id="again" type="button">Xong</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="help" aria-label="Hướng dẫn">
+      <div><b><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#info"/></svg>Cách lấy số</b>Chọn hình thức khám → chọn chuyên khoa → bấm “Lấy số”. Phiếu khám hiện ngay trên màn hình.</div>
+      <div><b><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg>Tra cứu phiếu</b>Dùng mã phiếu (ví dụ <code>noi-tong-quat-12</code>) ở mục “Tra cứu phiếu” trên cùng.</div>
+      <div><b><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#alert"/></svg>Cần giúp đỡ?</b>Nếu không lấy được số, vui lòng liên hệ quầy hướng dẫn.</div>
+    </section>
+  </main>
+
+  <script src="../config.js"></script>
+  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/patient-common.js?v=1"></script>
+  <script src="../assets/patient-kiosk.js?v=3"></script>
+</body>
+</html>

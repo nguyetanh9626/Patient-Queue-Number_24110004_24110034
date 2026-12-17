@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tra cứu phiếu khám</title>
+  <script>for (const k of ["big", "hc"]) if (localStorage.getItem("pqs-" + k) === "1") document.documentElement.classList.add(k);</script>
+  <link rel="stylesheet" href="../assets/style.css?v=7">
+</head>
+<body class="patient">
+  <header class="appbar">
+    <a class="brand" href="../index.html">
+      <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+      <span><b>Patient Queue System</b><small>Tra cứu phiếu khám</small></span>
+    </a>
+    <span class="area">Người bệnh</span>
+    <span class="spacer"></span>
+    <button class="toggle" id="t-big" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#text"/></svg>Chữ lớn</button>
+    <button class="toggle" id="t-hc" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#contrast"/></svg>Tương phản cao</button>
+    <span class="conn" id="conn" hidden></span>
+  </header>
+
+  <main class="wrap">
+    <div class="lookup">
+      <a class="btn ghost small" href="kiosk.html"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#back"/></svg>Về trang lấy số</a>
+      <h1>Tra cứu phiếu khám</h1>
+      <form class="panel" id="form" novalidate>
+        <div class="field" style="margin-top:0">
+          <label for="code">Mã phiếu khám</label>
+          <div class="row">
+            <input id="code" autocomplete="off" placeholder="Ví dụ: noi-tong-quat-12" required>
+            <button class="btn" type="submit"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg>Tra cứu</button>
+          </div>
+          <small>Mã phiếu in trên phiếu khám, dạng <code>chuyên-khoa-số</code>. Phiếu chỉ có số thứ tự và trạng thái, không có thông tin cá nhân.</small>
+        </div>
+      </form>
+
+      <div id="state" style="margin-top:1rem"></div>
+      <div id="view" hidden>
+        <div class="callout" id="callout" role="status" aria-live="assertive"></div>
+        <div class="slip">
+          <div class="slip-head">
+            <svg class="logo" aria-hidden="true"><use href="../assets/icons.svg#cross"/></svg>
+            <span><b>Patient Queue System</b>Phiếu khám điện tử</span>
+          </div>
+          <p class="clinic-name" id="clinic"></p>
+          <p class="room" id="room"></p>
+          <p class="number" id="number"></p>
+          <p class="code">Mã phiếu: <b id="tcode"></b></p>
+          <dl class="facts">
+            <dt>Trạng thái</dt><dd id="status"></dd>
+            <dt>Thời điểm lấy số</dt><dd id="created"></dd>
+            <dt>Đang gọi</dt><dd id="current"></dd>
+            <dt>Số người phía trước</dt><dd id="ahead"></dd>
+            <dt>Thời gian chờ dự kiến</dt><dd id="wait"></dd>
+          </dl>
+          <p class="note">Trang tự cập nhật khi phòng khám gọi số mới. Thời gian chỉ mang tính ước tính.</p>
+        </div>
+        <p class="muted" id="updated" style="text-align:center;font-size:.8em"></p>
+      </div>
+    </div>
+  </main>
+
+  <script src="../config.js"></script>
+  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/patient-common.js?v=1"></script>
+  <script src="../assets/patient-ticket.js?v=3"></script>
+</body>
+</html>
