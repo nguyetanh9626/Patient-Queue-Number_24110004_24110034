@@ -36,3 +36,6 @@ desktop.ini
 .idea/
 *.bkp
 *.dtmp
+
+# Week 2: deploy.sh tự tạo (URL API, không bí mật, thay đổi mỗi lần deploy)
+frontend/config.js
