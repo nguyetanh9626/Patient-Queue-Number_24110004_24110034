@@ -1,0 +1,16 @@
+{
+  "pqs-Queues": [
+    {"PutRequest": {"Item": {
+      "queueId": {"S": "noi-tong-quat"}, "name": {"S": "Nội tổng quát"}, "room": {"S": "Phòng 101"},
+      "prefix": {"S": "NTQ"}, "sortOrder": {"N": "1"}, "isOpen": {"BOOL": true},
+      "avgServiceMinutes": {"N": "10"}, "lastIssued": {"N": "0"}, "currentNumber": {"N": "0"}}}},
+    {"PutRequest": {"Item": {
+      "queueId": {"S": "nhi"}, "name": {"S": "Nhi khoa"}, "room": {"S": "Phòng 102"},
+      "prefix": {"S": "NHI"}, "sortOrder": {"N": "2"}, "isOpen": {"BOOL": true},
+      "avgServiceMinutes": {"N": "8"}, "lastIssued": {"N": "0"}, "currentNumber": {"N": "0"}}}},
+    {"PutRequest": {"Item": {
+      "queueId": {"S": "tai-mui-hong"}, "name": {"S": "Tai Mũi Họng"}, "room": {"S": "Phòng 201"},
+      "prefix": {"S": "TMH"}, "sortOrder": {"N": "3"}, "isOpen": {"BOOL": true},
+      "avgServiceMinutes": {"N": "12"}, "lastIssued": {"N": "0"}, "currentNumber": {"N": "0"}}}}
+  ]
+}
