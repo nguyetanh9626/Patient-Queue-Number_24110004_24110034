@@ -1,0 +1,1 @@
+{"resource": "/queues/{queueId}/tickets", "httpMethod": "POST", "pathParameters": {"queueId": "noi-tong-quat"}, "body": "{\"notify\": false}"}

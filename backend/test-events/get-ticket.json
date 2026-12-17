@@ -1,0 +1,1 @@
+{"resource": "/tickets/{ticketId}", "httpMethod": "GET", "pathParameters": {"ticketId": "noi-tong-quat-1"}, "body": null}
