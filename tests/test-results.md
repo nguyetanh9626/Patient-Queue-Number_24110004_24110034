@@ -26,7 +26,7 @@ Ngoài ra đã mở thử 4 trang giao diện trên trình duyệt với API gi�
 
 ## 2. Kiểm thử trên AWS Learner Lab
 
-Tài khoản: `040942503357` · Region: `us-east-1` · Người chạy: Phan Minh Nguyệt Anh · Ngày: 16/12/2026
+Tài khoản: `040942503357` · Region: `us-east-1` · Ngày: 16/12/2026 (ảnh Lambda, S3 chụp thêm 17–18/12) · Người chạy theo phân công trong worklog: Phan Minh Nguyệt Anh – TC01, TC03, TC04, TC04b, TC05, TC05b, TC06; Nguyễn Bảo Ngân – TC02, TC07, TC08, TC08b, TC08c, TC09, TC10
 
 | STT | Trường hợp | Kết quả thực tế | Trạng thái | Minh chứng |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ Người chạy: Claude Code (Playwright, Chromium), dưới sự giám sát c�
 | 15 | Lỗi mạng (chặn API) | Kiosk: "Không tải được danh sách chuyên khoa: Failed to fetch" + Thử lại; dashboard: "Không tải được dữ liệu…" + Thử lại | PASS |
 | 16 | Responsive | Kiosk 390 px và 1280 px, dashboard 390 px và 1440 px, TV 1600×900: không tràn ngang | PASS |
 | 17 | Thống kê, quản lý phòng khám | Bảng theo phòng (tỉ lệ hoàn thành NTQ 90%), bảng theo ca hôm nay; bảng phòng khám chỉ đọc, nút Tạm dừng bị khóa | PASS |
-| 18 | In phiếu / Lưu PDF | Nút gọi hộp thoại in của trình duyệt, CSS in chỉ giữ phiếu. **Chưa kiểm thử tự động** (hộp thoại in không điều khiển được bằng Playwright); nhóm tự bấm thử | Chưa kiểm thử |
+| 18 | In phiếu / Lưu PDF | Nút gọi hộp thoại in của trình duyệt, CSS in chỉ giữ phiếu. **Chưa kiểm thử tự động** (hộp thoại in không điều khiển được bằng Playwright); nhóm đã tự bấm thử trên trình duyệt | Đạt (nhóm tự bấm thử) |
 | 19 | Email SNS khi còn 3 lượt | Không bấm ô email khi lấy số NTQ-011, nên không gửi email. Chức năng giữ nguyên như Week 2 (đã PASS ở TC SNS) | Không kiểm thử lại |
 | 20 | Gọi lại, Hoàn thành riêng, Tạm dừng / mở lại | **Không kiểm thử được**: backend chưa có API, nút bị khóa và ghi rõ lý do | Chưa có API (Week 3) |
 

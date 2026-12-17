@@ -70,7 +70,8 @@ Chi tiết ở [API_Contract.md](API_Contract.md) mục 7.
 
 - **16 PASS** trên dữ liệu thật. Gọi số cập nhật TV và trang tra cứu sau 3,7 giây. WebSocket kết nối lại sau 4,5 giây.
 - **1 PASS (giả lập phản hồi):** phòng khám tạm dừng, vì chưa có API đổi `isOpen` và nhóm không sửa dữ liệu trên AWS.
-- **Chưa kiểm thử:** in phiếu (hộp thoại in), email SNS (không bật ô email lần này; đã PASS ở Week 2).
+- **Nhóm tự bấm thử:** in phiếu (hộp thoại in, Playwright không điều khiển được).
+- **Chưa kiểm thử:** email SNS (không bật ô email lần này; đã PASS ở Week 2).
 - **Không kiểm thử được:** Gọi lại, Hoàn thành riêng, Tạm dừng / mở lại (chưa có API).
 
 ## 5. Chưa hoàn thành

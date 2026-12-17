@@ -43,4 +43,10 @@ Output CLI: lưu file `deploy_output_*.txt` (từ `deploy.sh`) và `test_output_
 | | `02_subscription_confirmed.png` ✅ | Subscriptions: email, trạng thái **Confirmed** (che địa chỉ email bằng cách chụp cột khác nếu cần – không chỉnh ảnh) |
 | | `03_email_received.png` ✅ | Hộp thư nhận email “Sắp đến lượt: NTQ-…” |
 | `Tags/` | `01_tag_filter_week2.png` | CloudShell: `aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=PatientQueueSystem` **[CHƯA CÓ MINH CHỨNG]** |
-| `UI_18-12/` | ảnh 3 khu vực giao diện mới | **[CHƯA CÓ MINH CHỨNG]** – kiểm thử 18/12 do Claude Code chạy bằng Playwright, ảnh tạm đã xóa; nhóm cần tự chụp |
+| `UI_18-12/` | `01_home.png` ✅ | Trang chủ giao diện mới (03:02 18/12) |
+| | `02_kiosk_hinh_thuc_kham.png` ✅ | Kiosk bước 1 (03:03) |
+| | `03_kiosk_chon_chuyen_khoa.png` ✅ | Kiosk bước 2: 3 chuyên khoa, số người chờ, thời gian chờ (03:03) |
+| | `04_kiosk_phieu_TMH-022.png` ✅ | Lấy số thành công TMH-022 (03:03) |
+| | `05_tra_cuu_phieu_TMH-022.png` ✅ | Tra cứu phiếu `tai-mui-hong-22` |
+| | `06_staff_quan_ly_hang_doi.png` ✅ | Trang nhân viên, Quản lý hàng đợi Tai Mũi Họng (03:04) |
+| | màn hình gọi số mới | **[CHƯA CÓ MINH CHỨNG]** |
