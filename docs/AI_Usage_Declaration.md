@@ -35,7 +35,7 @@ Nhóm hiểu và giải thích được mọi phần có AI hỗ trợ. Tài ngu
 
 # Khai báo sử dụng AI – Week 2
 
-Công cụ: **Claude Code** (Anthropic), dùng trong VS Code.
+Công cụ: **Claude Code** (Anthropic), model Claude Opus 5.5, dùng trong VS Code.
 
 | Phần công việc | AI hỗ trợ | Công việc do sinh viên thực hiện và kiểm tra |
 | :--- | :--- | :--- |
