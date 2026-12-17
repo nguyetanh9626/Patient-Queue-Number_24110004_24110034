@@ -75,7 +75,7 @@ Hai tag bắt buộc `Project = PatientQueueSystem` và `Owner = <tên SV>`; gi�
 |---|---|---|---|
 | 1 | Architecture Diagram v1 | Hoàn thành | `architecture/PatientQueue_Architecture.drawio`, `architecture/PatientQueue_Architecture.png` |
 | 2 | AWS Services List with Reasons | Hoàn thành | `docs/AWS_Services_List.md` |
-| 3 | Git Repository Created | Hoàn thành | Repo Git + commit đầu tiên|
+| 3 | Git Repository Created | Hoàn thành | Repo GitHub `nguyetanh9626/Patient-Queue-Number_24110004_24110034`, commit đầu tiên `94389b9` |
 | 4 | Tagging Plan | Hoàn thành | `docs/Tagging_Plan.md` |
 | 5 | First Resources Created | Hoàn thành | Bucket `pqs-web-040942503357-us-east-1`; `evidence/Week1/week1_output_20261209_1123.txt`, `evidence/Week1/AWS_Account_Region/` |
 | 6 | VPC | Hoàn thành (kiểm tra, không tạo mới) | Output mục 3: default VPC `vpc-0086653603a1bb696`; ảnh Console `evidence/Week1/VPC/04_vpc_cidr_default.png` |

@@ -10,7 +10,7 @@
 | 07/12 | Tìm hiểu API Gateway (REST, WebSocket), Lambda, DynamoDB, SNS, S3 (làm chung cả nhóm) | 1 | API Gateway, Lambda, DynamoDB, SNS, S3 | docs/AWS_Services_List.md |  |
 | 08/12 | Thiết kế kiến trúc v1, vẽ sơ đồ draw.io, xuất PNG | 2 | Toàn bộ dịch vụ | architecture/PatientQueue_Architecture.drawio, .png |  |
 | 09/12 | Start Lab, kiểm tra Account ID, Region, IAM LabRole, VPC trên Console/CloudShell | 0,5 | STS, IAM LabRole, VPC | evidence/Week1/AWS_Account_Region/01_account_region.png (18:18), 02_cloudshell_identity.png |  |
-| 09/12 | Chạy aws/week1_setup.sh: tạo S3 bucket, bật Block Public Access + SSE-S3, gắn tag | 0,5 | S3, Tag | evidence/Week1/week1_output_20261209_1123.txt; commit 35c50bb | Chưa biết cách lấy file output trong CloudShell → dùng Actions > Download file |
+| 09/12 | Chạy aws/week1_setup.sh: tạo S3 bucket, bật Block Public Access + SSE-S3, gắn tag | 0,5 | S3, Tag | evidence/Week1/week1_output_20261209_1123.txt; commit 35c50bb (đẩy lên Git ngày 10/12) | Chưa biết cách lấy file output trong CloudShell → dùng Actions > Download file |
 | 09/12 | Viết Week1_Report.md, AI_Usage_Declaration.md, điền worklog (làm chung cả nhóm) | 1 | – | docs/Week1_Report.md |  |
 | 10/12 | Khởi tạo Git repository, cấu trúc thư mục, README, .gitignore | 0,5 | – | commit 94389b9 và các commit sau; repo GitHub |  |
 | 10/12 | Làm PhuLuc_Worklog_AI_Week1.md, kiểm tra bảng, ảnh sơ đồ (làm chung cả nhóm) | 2 | – | docs/PhuLuc_Worklog_AI_Week1.md |  |
