@@ -1,0 +1,1 @@
+{"resource": "/queues/{queueId}/call-next", "httpMethod": "POST", "pathParameters": {"queueId": "noi-tong-quat"}, "body": "{\"action\": \"complete\"}"}
