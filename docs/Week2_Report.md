@@ -67,7 +67,7 @@ Stage `prod` được giới hạn 20 request/giây (burst 10) để không vư�
 
 ### 2.2 Phần giao diện
 
-Bản giao diện đầu tiên (16/12) gồm 5 trang đặt chung một thư mục: `index.html`, `kiosk.html`, `staff.html`, `display.html`, `ticket.html`. Bản này đã được upload lên S3 và dùng cho các kiểm thử TC01–TC10.
+Bản giao diện đầu tiên (16/12) gồm 5 trang đặt chung một thư mục: `index.html`, `kiosk.html`, `staff.html`, `display.html`, `ticket.html`. Bản này đã được upload lên S3 và dùng khi kiểm thử giao diện (TC01, TC07, TC08, TC08b, TC10); các ca còn lại chạy bằng CLI hoặc Console.
 
 Ngày 18/12 nhóm tách giao diện thành 3 khu vực riêng và bổ sung thêm chức năng. Phần code của đợt này phần lớn do Claude Code viết theo yêu cầu của nhóm (đã khai báo trong Phụ lục B). Backend không thay đổi.
 
@@ -109,7 +109,7 @@ Sơ đồ kiến trúc v1 chưa được vẽ lại theo các thay đổi trên.
 
 ### 3.1 Kiểm thử trên AWS
 
-Các ca kiểm thử TC01–TC10 được chạy trên tài khoản `040942503357`, chủ yếu ngày 16/12/2026; ảnh Lambda và S3 chụp thêm ngày 17–18/12. Người chạy ghi trong `tests/test-results.md` là Phan Minh Nguyệt Anh. Kết quả chi tiết, kèm giờ chạy, nằm ở `tests/test-results.md` mục 2.
+Các ca kiểm thử TC01–TC10 được chạy trên tài khoản `040942503357`, chủ yếu ngày 16/12/2026; ảnh Lambda và S3 chụp thêm ngày 17–18/12. Phan Minh Nguyệt Anh chạy TC01, TC03–TC06; Nguyễn Bảo Ngân chạy TC02, TC07–TC10. Kết quả chi tiết, kèm giờ chạy, nằm ở `tests/test-results.md` mục 2.
 
 | Ca | Nội dung | Kết quả thực tế | Đánh giá |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Phần này do Claude Code chạy bằng công cụ Playwright (trình duyệt t
 - WebSocket bị đóng thì tự kết nối lại sau khoảng 4,5 giây.
 - Phòng khám tạm dừng chỉ thử được bằng cách sửa phản hồi ngay trong trình duyệt, vì chưa có API đổi trạng thái `isOpen`.
 
-Đợt kiểm thử này chưa có ảnh chụp lưu trong `evidence/` [CHƯA CÓ MINH CHỨNG]. Nhóm cần tự mở các trang mới và chụp lại.
+Sau đó nhóm tự mở các trang mới với API thật và chụp ảnh lúc 03:02–03:04 ngày 18/12 (`evidence/Week2/UI_18-12/`): trang chủ, kiosk lấy số TMH-022, tra cứu phiếu TMH-022, trang quản lý hàng đợi. Chưa có ảnh màn hình gọi số mới [CHƯA CÓ MINH CHỨNG].
 
 ### 3.3 Tình trạng từng chức năng
 
@@ -157,7 +157,7 @@ Phần này do Claude Code chạy bằng công cụ Playwright (trình duyệt t
 | Đăng nhập nhân viên | Chưa có giao diện, chưa có backend |
 | Email riêng cho từng người bệnh | Chưa làm |
 | Cài đặt ca trực | Chưa có giao diện, chưa có backend |
-| In phiếu / lưu PDF | Có giao diện, chưa kiểm thử (Playwright không điều khiển được hộp thoại in) |
+| In phiếu / lưu PDF | Nhóm tự bấm thử trên trình duyệt (Playwright không điều khiển được hộp thoại in) |
 
 ## 4. Những vấn đề gặp phải
 
@@ -207,7 +207,6 @@ Phần này do Claude Code chạy bằng công cụ Playwright (trình duyệt t
 - Lịch hẹn đang dùng dữ liệu thử nghiệm.
 
 **Đã có backend nhưng chưa kiểm thử đủ:**
-- In phiếu / lưu PDF (nhóm cần tự bấm thử).
 - Email SNS chưa được kiểm thử lại sau khi đổi giao diện ngày 18/12.
 
 **Việc khác cần làm ở Week 3:**
@@ -215,23 +214,22 @@ Phần này do Claude Code chạy bằng công cụ Playwright (trình duyệt t
 - Chạy lại `deploy.sh` để cập nhật giao diện mới lên S3.
 - CloudWatch alarm và dashboard, thu hẹp CORS.
 - Mã xác minh khi tra cứu phiếu: mã phiếu hiện đoán được (ví dụ `noi-tong-quat-12`), ai biết mã cũng xem được trạng thái phiếu. Phiếu không chứa thông tin cá nhân nên rủi ro thấp, nhưng vẫn cần xử lý.
-- Commit code Week 2 lên Git (hiện chưa commit).
 
 ## 7. Phân công công việc
 
-Phân công theo thống nhất của nhóm. Số giờ và ngày làm của từng người ghi trong `worklog/Worklog_Week2.xlsx`.
+Phân công theo thống nhất của nhóm. Số giờ và ngày làm của từng người ghi trong Phụ lục A (`docs/PhuLuc_Worklog_AI_Week2.md`): mỗi người 9,75 giờ.
 
 | Sinh viên | Phụ trách |
 |---|---|
-| Phan Minh Nguyệt Anh – 24110004 | Giao diện và API: giao diện lấy số, màn hình gọi số; upload giao diện lên S3 và xử lý việc CloudFront bị chặn; REST API; Lambda lấy số và xem hàng đợi; kiểm thử lấy số, xem hàng đợi; chụp minh chứng S3, REST API, Lambda. Chạy `deploy.sh` và các kiểm thử trên tài khoản `040942503357` |
-| Nguyễn Bảo Ngân – 24110034 | Dữ liệu và thông báo: thiết kế bảng DynamoDB, atomic counter; Lambda gọi số và cập nhật trạng thái; WebSocket API và kiểm tra kết nối; SNS topic và thử gửi email; chụp minh chứng DynamoDB, WebSocket, SNS |
-| Hai người cùng làm | Kiểm tra hoạt động của các thành phần, thử lấy số và gọi số, kiểm tra dữ liệu lưu trong DynamoDB, ghi lại lỗi và cách sửa, cập nhật README và worklog |
+| Phan Minh Nguyệt Anh – 24110004 | Giao diện và API: giao diện lấy số, màn hình gọi số; upload giao diện lên S3 và xử lý việc CloudFront bị chặn; REST API; Lambda lấy số và xem hàng đợi; chạy `deploy.sh` trên tài khoản `040942503357`; kiểm thử TC01, TC03–TC06; chụp minh chứng S3, REST API, Lambda |
+| Nguyễn Bảo Ngân – 24110034 | Dữ liệu và thông báo: thiết kế bảng DynamoDB, atomic counter; Lambda gọi số và cập nhật trạng thái; WebSocket API và kiểm tra kết nối; SNS topic và thử gửi email; kiểm thử TC02, TC07–TC10; chụp minh chứng DynamoDB, WebSocket, SNS |
+| Hai người cùng làm | Cập nhật README, báo cáo Week 2 và worklog |
 
 ## 8. Kết luận Week 2
 
 Đến cuối Week 2, các chức năng cốt lõi đã chạy trên AWS và có minh chứng: lấy số không trùng (20 request đồng thời ra 20 số khác nhau), gọi số, màn hình cập nhật qua WebSocket, email sắp đến lượt và thời gian chờ ước tính. Nhóm cũng học được vài điều từ lỗi thực tế: Learner Lab không cho dùng mọi dịch vụ như tài khoản thường; lỗi CORS chỉ lộ ra khi giao diện và API khác địa chỉ; và khi test thất bại thì nên kiểm tra script test trước khi sửa code.
 
-Hệ thống chưa hoàn thiện. Trang nhân viên chưa có xác thực, một số nút chưa có API, chưa có link web công khai, sơ đồ kiến trúc chưa cập nhật, và code chưa được commit. Week 3 nhóm sẽ tập trung vào bảo mật API nhân viên, CloudWatch, bổ sung các API còn thiếu và cập nhật sơ đồ v2.
+Hệ thống chưa hoàn thiện. Trang nhân viên chưa có xác thực, một số nút chưa có API, chưa có link web công khai, và sơ đồ kiến trúc chưa cập nhật. Week 3 nhóm sẽ tập trung vào bảo mật API nhân viên, CloudWatch, bổ sung các API còn thiếu và cập nhật sơ đồ v2.
 
 ## Danh sách minh chứng Week 2
 
@@ -261,4 +259,10 @@ Hệ thống chưa hoàn thiện. Trang nhân viên chưa có xác thực, một
 | 22 | Subscription email đã Confirmed | `evidence/Week2/SNS/02_subscription_confirmed.png` |
 | 23 | Email "Sắp đến lượt" nhận được | `evidence/Week2/SNS/03_email_received.png` |
 | – | Output CLI deploy và kiểm thử | `evidence/Week2/deploy_output_20261216_0639.txt`, `deploy_output_nocf_20261216_0652.txt`, `test_output_20261216_0711.txt` |
-| – | Giao diện 3 khu vực ngày 18/12 | [CHƯA CÓ MINH CHỨNG] |
+| 24 | Trang chủ giao diện 3 khu vực | `evidence/Week2/UI_18-12/01_home.png` |
+| 25 | Kiosk: chọn hình thức khám | `evidence/Week2/UI_18-12/02_kiosk_hinh_thuc_kham.png` |
+| 26 | Kiosk: chọn chuyên khoa, số người chờ và thời gian chờ | `evidence/Week2/UI_18-12/03_kiosk_chon_chuyen_khoa.png` |
+| 27 | Kiosk: lấy số thành công TMH-022 | `evidence/Week2/UI_18-12/04_kiosk_phieu_TMH-022.png` |
+| 28 | Tra cứu phiếu TMH-022 | `evidence/Week2/UI_18-12/05_tra_cuu_phieu_TMH-022.png` |
+| 29 | Trang nhân viên: quản lý hàng đợi Tai Mũi Họng | `evidence/Week2/UI_18-12/06_staff_quan_ly_hang_doi.png` |
+| – | Màn hình gọi số sau khi tách 3 khu vực | [CHƯA CÓ MINH CHỨNG] |

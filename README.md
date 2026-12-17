@@ -60,7 +60,6 @@ Lý do chọn dịch vụ: [docs/AWS_Services_List.md](docs/AWS_Services_List.md
 ├── tests/                     Kịch bản kiểm thử, kết quả, test logic local, script test trên AWS
 ├── docs/                      Tài liệu, báo cáo tuần, khai báo AI, phụ lục worklog Week 1
 ├── report/Week2/             Báo cáo Week 2 và phụ lục worklog, khai báo AI (Word)
-├── worklog/                   Worklog_Week2.xlsx (sheet Worklog_Week2 và Tong_hop)
 └── evidence/                  Week1/, Week2/ (ảnh và output CLI)
 ```
 
@@ -165,7 +164,7 @@ Lưu ý: xóa stack sẽ **xóa cả dữ liệu** trong 3 bảng DynamoDB. Buck
 | Tuần | Nội dung | Trạng thái |
 |---|---|---|
 | Week 1 | Tìm hiểu dịch vụ, kiến trúc v1, Git, tagging plan, S3 bucket, kiểm tra VPC/LabRole | Hoàn thành – [docs/Week1_Report.md](docs/Week1_Report.md) |
-| Week 2 | Backend serverless trên AWS, giao diện 3 khu vực, kiểm thử | Đã triển khai stack `pqs-week2` (16/12/2026) và kiểm thử TC01–TC10 trên AWS. Chưa commit code, worklog chưa điền giờ – xem [docs/Week2_Report.md](docs/Week2_Report.md) |
+| Week 2 | Backend serverless trên AWS, giao diện 3 khu vực, kiểm thử | Đã triển khai stack `pqs-week2` (16/12/2026) và kiểm thử TC01–TC10 trên AWS. Code đã commit, worklog đã điền giờ – xem [docs/Week2_Report.md](docs/Week2_Report.md) |
 | Week 3 | Bảo vệ API nhân viên, CloudWatch alarm/dashboard, hoàn thiện IaC | Chưa bắt đầu |
 | Week 4 | Kiểm thử tổng thể, chi phí, dọn dẹp, báo cáo, demo | Chưa bắt đầu |
 
