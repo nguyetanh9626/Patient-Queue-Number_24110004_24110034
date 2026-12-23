@@ -7,6 +7,12 @@ Nhân viên gọi số tiếp theo:
    Điều kiện currentNumber = giá trị cũ giúp 2 nhân viên bấm cùng lúc không gọi trùng.
 3. Gửi dữ liệu mới qua WebSocket tới các màn hình đang xem phòng khám này.
 4. Phiếu đang chờ trong 3 lượt tới, có đăng ký nhận thông báo -> publish SNS (1 lần / phiếu).
+
+Week 3:
+- Bước 3, 4 chạy SAU khi transaction đã ghi. Lỗi WebSocket/SNS không được làm API trả 500
+  (số đã gọi thật trong DynamoDB) -> bắt lỗi, ghi log ERROR + metric để CloudWatch cảnh báo.
+- SNS publish thất bại -> xóa dấu notifiedAt để lần gọi số sau gửi lại (trước đây phiếu bị
+  đánh dấu "đã báo" dù email chưa được gửi).
 """
 import json
 import os
@@ -21,7 +27,10 @@ from get_queue import queue_summary
 WS_ENDPOINT = os.environ.get("WS_ENDPOINT", "")   # https://<api-id>.execute-api.<region>.amazonaws.com/<stage>
 TOPIC_ARN = os.environ.get("TOPIC_ARN", "")
 NOTIFY_AHEAD = int(os.environ.get("NOTIFY_AHEAD", "3"))
+# SMS_MODE: "live" (goi sns.publish PhoneNumber that) hoac "test" (che do kiem thu khi Learner Lab chan sms-voice:*)
+SMS_MODE = os.environ.get("SMS_MODE", "test").lower()
 ACTIONS = {"complete": common.COMPLETED, "skip": common.SKIPPED}
+ALL_ACTIONS = {"complete", "skip", "recall", "finish"}
 
 sns = boto3.client("sns")
 
@@ -64,11 +73,11 @@ def broadcast(queue_id, message):
     Connection đã đóng -> API Gateway trả GoneException (410) -> xóa khỏi bảng Connections.
     """
     if not WS_ENDPOINT:
-        print("WS_ENDPOINT chưa cấu hình -> bỏ qua WebSocket")
-        return {"sent": 0, "removed": 0}
+        common.log("WARN", "WS_SKIPPED", reason="WS_ENDPOINT chưa cấu hình")
+        return {"sent": 0, "removed": 0, "failed": 0}
     api = boto3.client("apigatewaymanagementapi", endpoint_url=WS_ENDPOINT)
     data = json.dumps(message, ensure_ascii=False, default=common._to_json).encode("utf-8")
-    sent = removed = 0
+    sent = removed = failed = 0
     kwargs = {"IndexName": "queueId-index", "KeyConditionExpression": Key("queueId").eq(queue_id)}
     while True:
         page = common.connections_table.query(**kwargs)
@@ -79,34 +88,136 @@ def broadcast(queue_id, message):
                 sent += 1
             except ClientError as e:
                 if e.response["Error"]["Code"] == "GoneException":
+                    # Màn hình đã đóng/hết hạn mà $disconnect không chạy -> dọn bản ghi
                     common.connections_table.delete_item(Key={"connectionId": cid})
                     removed += 1
                 else:
-                    print(f"ERROR gửi tới {cid}: {e}")
+                    failed += 1
+                    common.log("ERROR", "WS_POST_FAILED", queueId=queue_id, connectionId=cid,
+                               code=e.response["Error"]["Code"])
         if "LastEvaluatedKey" not in page:
             break
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
-    return {"sent": sent, "removed": removed}
+    return {"sent": sent, "removed": removed, "failed": failed}
+
+
+def _sms_message(ticket, queue, turns_left):
+    return (
+        f"Thông báo: Quý khách có số thứ tự {ticket['displayNumber']}, "
+        f"còn {turns_left} lượt nữa sẽ đến lượt khám tại {queue['name']}. Vui lòng chuẩn bị."
+    )
+
+
+def _send_sms_for_ticket(ticket, queue, turns_left):
+    """Gửi SMS qua Amazon SNS tới số điện thoại đã đăng ký trên phiếu (chống trùng bằng smsNotifiedAt).
+
+    - SMS_MODE="live": gọi sns.publish(PhoneNumber=...). Chỉ ghi smsStatus="SENT" khi AWS trả MessageId thật.
+      Nếu AWS từ chối (ví dụ Learner Lab chặn PinpointSmsVoiceV2 / Sandbox) -> ghi smsStatus="FAILED" + smsError.
+    - SMS_MODE="test": chế độ kiểm thử không giả lập thành công -> ghi smsStatus="TEST_MODE_NOT_SENT" + smsPreview.
+    """
+    phone = ticket.get("phoneNumber")
+    if not phone or ticket.get("smsNotifiedAt"):
+        return None
+    key = {"queueId": ticket["queueId"], "ticketNumber": ticket["ticketNumber"]}
+    mark = common.now_iso()
+    try:
+        # Chống gửi trùng SMS cho cùng 1 phiếu
+        common.tickets_table.update_item(
+            Key=key,
+            UpdateExpression="SET smsNotifiedAt = :t",
+            ConditionExpression="attribute_not_exists(smsNotifiedAt)",
+            ExpressionAttributeValues={":t": mark},
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return None
+        raise
+
+    text = _sms_message(ticket, queue, turns_left)
+    masked = common.mask_phone(phone)
+
+    if SMS_MODE == "test":
+        common.tickets_table.update_item(
+            Key=key,
+            UpdateExpression="SET smsStatus = :st, smsPreview = :p, smsCheckedAt = :t",
+            ExpressionAttributeValues={":st": "TEST_MODE_NOT_SENT", ":p": text, ":t": mark},
+        )
+        common.log("INFO", "SMS_TEST_MODE", ticketId=ticket["ticketId"], phone=masked, turnsLeft=turns_left)
+        return {
+            "displayNumber": ticket["displayNumber"],
+            "phoneMasked": masked,
+            "status": "TEST_MODE_NOT_SENT",
+            "preview": text,
+        }
+
+    try:
+        resp = sns.publish(
+            PhoneNumber=phone,
+            Message=text,
+            MessageAttributes={
+                "AWS.SNS.SMS.SMSType": {"DataType": "String", "StringValue": "Transactional"},
+            },
+        )
+        mid = resp.get("MessageId", "")
+        common.tickets_table.update_item(
+            Key=key,
+            UpdateExpression="SET smsStatus = :st, smsMessageId = :m, smsSentAt = :t REMOVE smsError",
+            ExpressionAttributeValues={":st": "SENT", ":m": mid, ":t": common.now_iso()},
+        )
+        common.metric("SmsSent")
+        common.log("INFO", "SMS_SENT", ticketId=ticket["ticketId"], phone=masked, messageId=mid)
+        return {
+            "displayNumber": ticket["displayNumber"],
+            "phoneMasked": masked,
+            "status": "SENT",
+            "messageId": mid,
+        }
+    except Exception as e:
+        err_text = str(e)[:240]
+        common.metric("SmsFailed")
+        common.log("ERROR", "SMS_PUBLISH_FAILED", ticketId=ticket["ticketId"], phone=masked, error=err_text)
+        # Không giả lập thành công: ghi rõ FAILED + mã lỗi AWS để kiểm tra trong DynamoDB
+        try:
+            common.tickets_table.update_item(
+                Key=key,
+                UpdateExpression="SET smsStatus = :st, smsError = :e, smsPreview = :p",
+                ExpressionAttributeValues={":st": "FAILED", ":e": err_text, ":p": text},
+            )
+        except ClientError as e2:
+            common.log("ERROR", "SMS_STATUS_SAVE_FAILED", ticketId=ticket["ticketId"], error=str(e2))
+        return {
+            "displayNumber": ticket["displayNumber"],
+            "phoneMasked": masked,
+            "status": "FAILED",
+            "error": err_text,
+        }
 
 
 def notify_soon(queue, current):
-    """Publish SNS cho các phiếu còn <= NOTIFY_AHEAD lượt, có notify=true, chưa được báo.
-
-    Nội dung chỉ có tên phòng khám và số thứ tự (dữ liệu giả lập), không có thông tin cá nhân.
+    """Thông báo cho các phiếu còn <= NOTIFY_AHEAD lượt:
+    - Nếu phiếu có phoneNumber: gửi SMS qua Amazon SNS (theo SMS_MODE: live hoặc test).
+    - Nếu có TOPIC_ARN và phiếu bật notify (không chỉ riêng SMS): giữ nguyên gửi Email Topic.
     """
-    if not TOPIC_ARN:
-        return []
     notified = []
+    sms_results = []
     for position, t in enumerate(common.waiting_tickets(queue["queueId"], current, limit=NOTIFY_AHEAD), start=1):
-        if not t.get("notify") or t.get("notifiedAt"):
+        # 1. SMS cho phiếu có đăng ký số điện thoại
+        if t.get("phoneNumber") and not t.get("smsNotifiedAt"):
+            res = _send_sms_for_ticket(t, queue, position)
+            if res:
+                sms_results.append(res)
+
+        # 2. Giữ nguyên thông báo Email Topic (nếu TOPIC_ARN được cấu hình và phiếu không chỉ gửi SMS)
+        if not TOPIC_ARN or not t.get("notify") or t.get("notifiedAt"):
             continue
+        key = {"queueId": t["queueId"], "ticketNumber": t["ticketNumber"]}
+        mark = common.now_iso()
         try:
-            # Điều kiện attribute_not_exists -> mỗi phiếu chỉ được báo 1 lần
             common.tickets_table.update_item(
-                Key={"queueId": t["queueId"], "ticketNumber": t["ticketNumber"]},
+                Key=key,
                 UpdateExpression="SET notifiedAt = :t",
                 ConditionExpression="attribute_not_exists(notifiedAt)",
-                ExpressionAttributeValues={":t": common.now_iso()},
+                ExpressionAttributeValues={":t": mark},
             )
         except ClientError as e:
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
@@ -121,11 +232,149 @@ def notify_soon(queue, current):
             "(Thông báo thử nghiệm của đồ án Patient Queue System – dữ liệu giả lập.)"
         )
         try:
-            sns.publish(TopicArn=TOPIC_ARN, Subject=f"Sắp đến lượt: {t['displayNumber']}", Message=text)
+            sns.publish(
+                TopicArn=TOPIC_ARN,
+                Subject=f"Sắp đến lượt: {t['displayNumber']}",
+                Message=text,
+                MessageAttributes={
+                    "ticketId": {"DataType": "String", "StringValue": t["ticketId"]},
+                    "queueId": {"DataType": "String", "StringValue": t["queueId"]},
+                },
+            )
             notified.append(t["displayNumber"])
-        except ClientError as e:
-            print(f"ERROR publish SNS cho {t['displayNumber']}: {e}")
-    return notified
+            common.metric("SnsPublished")
+        except Exception as e:
+            common.metric("SnsPublishFailed")
+            common.log("ERROR", "SNS_PUBLISH_FAILED", ticketId=t["ticketId"], error=str(e))
+            try:
+                common.tickets_table.update_item(
+                    Key=key,
+                    UpdateExpression="REMOVE notifiedAt",
+                    ConditionExpression="notifiedAt = :t",
+                    ExpressionAttributeValues={":t": mark},
+                )
+            except ClientError as e2:
+                common.log("ERROR", "SNS_UNMARK_FAILED", ticketId=t["ticketId"], error=str(e2))
+    return notified, sms_results
+
+
+def _safe_broadcast(queue_id, message):
+    try:
+        push = broadcast(queue_id, message)
+    except Exception as e:
+        push = {"sent": 0, "removed": 0, "failed": -1}
+        common.log("ERROR", "WS_BROADCAST_FAILED", queueId=queue_id, error=str(e))
+    if push["sent"]:
+        common.metric("WsMessagesSent", push["sent"])
+    if push["failed"]:
+        common.metric("WsBroadcastErrors", abs(push["failed"]))
+    return push
+
+
+def _handle_patch_queue(queue_id, body):
+    """PATCH /queues/{queueId} – tạm dừng hoặc mở lại nhận số ({"isOpen": true|false})."""
+    if "isOpen" not in body or not isinstance(body["isOpen"], bool):
+        return common.error(400, "isOpen phải là true hoặc false")
+    is_open = body["isOpen"]
+    try:
+        common.queues_table.update_item(
+            Key={"queueId": queue_id},
+            UpdateExpression="SET isOpen = :o",
+            ConditionExpression="attribute_exists(queueId)",
+            ExpressionAttributeValues={":o": is_open},
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return common.error(404, f"Không tìm thấy phòng khám '{queue_id}'")
+        common.log("ERROR", "QUEUE_STATUS_UPDATE_FAILED", queueId=queue_id, error=str(e))
+        return common.error(500, "Không cập nhật được trạng thái phòng khám")
+
+    queue = common.get_queue(queue_id)
+    summary = queue_summary(queue)
+    push = _safe_broadcast(queue_id, {"type": "QUEUE_UPDATE", **summary})
+    common.log("INFO", "QUEUE_STATUS_CHANGED", queueId=queue_id, isOpen=is_open, websocket=push)
+    return common.response(200, {"queue": summary, "isOpen": is_open, "websocket": push})
+
+
+def _handle_recall(queue_id, queue, current):
+    """Gọi lại số đang phục vụ (không đổi trạng thái phiếu, cập nhật lastCalledAt và đẩy WebSocket)."""
+    if not current:
+        return common.error(409, "Chưa có số nào đang phục vụ để gọi lại")
+    prev = common.tickets_table.get_item(Key={"queueId": queue_id, "ticketNumber": current}).get("Item")
+    if not prev or prev.get("status") != common.CALLED:
+        return common.error(409, "Hiện không có số nào đang phục vụ để gọi lại")
+
+    t = common.now_iso()
+    try:
+        common.queues_table.update_item(
+            Key={"queueId": queue_id},
+            UpdateExpression="SET lastCalledAt = :t",
+            ConditionExpression="currentNumber = :c",
+            ExpressionAttributeValues={":t": t, ":c": current},
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return common.error(409, "Số đang gọi vừa thay đổi, vui lòng tải lại")
+        common.log("ERROR", "RECALL_FAILED", queueId=queue_id, error=str(e))
+        return common.error(500, "Không gọi lại được số")
+
+    queue = common.get_queue(queue_id)
+    summary = queue_summary(queue)
+    called = {
+        "ticketId": prev["ticketId"],
+        "ticketNumber": current,
+        "displayNumber": prev["displayNumber"],
+    }
+    push = _safe_broadcast(queue_id, {"type": "QUEUE_UPDATE", "recall": True, "called": called, **summary})
+    common.log("INFO", "RECALL", queueId=queue_id, called=called["displayNumber"], websocket=push)
+    return common.response(200, {
+        "called": called,
+        "recalled": True,
+        "queue": summary,
+        "websocket": push,
+        "notified": [],
+    })
+
+
+def _handle_finish(queue_id, queue, current):
+    """Hoàn thành lượt đang phục vụ mà không gọi số tiếp theo."""
+    if not current:
+        return common.error(409, "Chưa có số nào đang phục vụ để hoàn thành")
+    prev = common.tickets_table.get_item(Key={"queueId": queue_id, "ticketNumber": current}).get("Item")
+    if not prev or prev.get("status") != common.CALLED:
+        return common.error(409, "Hiện không có số nào đang phục vụ để hoàn thành")
+
+    t = common.now_iso()
+    try:
+        common.tickets_table.update_item(
+            Key={"queueId": queue_id, "ticketNumber": current},
+            UpdateExpression="SET #s = :done, finishedAt = :t",
+            ConditionExpression="#s = :called",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":done": common.COMPLETED, ":called": common.CALLED, ":t": t},
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return common.error(409, "Phiếu vừa được cập nhật bởi người khác, vui lòng tải lại")
+        common.log("ERROR", "FINISH_FAILED", queueId=queue_id, error=str(e))
+        return common.error(500, "Không hoàn thành được lượt khám")
+
+    queue = common.get_queue(queue_id)
+    summary = queue_summary(queue)
+    finished = {
+        "ticketId": prev["ticketId"],
+        "ticketNumber": current,
+        "displayNumber": prev["displayNumber"],
+        "status": common.COMPLETED,
+    }
+    push = _safe_broadcast(queue_id, {"type": "QUEUE_UPDATE", "finished": finished, **summary})
+    common.log("INFO", "FINISH_TICKET", queueId=queue_id, finished=finished["displayNumber"], websocket=push)
+    return common.response(200, {
+        "finished": finished,
+        "queue": summary,
+        "websocket": push,
+        "notified": [],
+    })
 
 
 def handler(event, context):
@@ -136,14 +385,23 @@ def handler(event, context):
         body = common.parse_body(event)
     except ValueError:
         return common.error(400, "Body phải là JSON hợp lệ")
+
+    if (event.get("httpMethod") or "").upper() == "PATCH":
+        return _handle_patch_queue(queue_id, body)
+
     action = body.get("action", "complete")
-    if action not in ACTIONS:
-        return common.error(400, "action phải là 'complete' hoặc 'skip'")
+    if not isinstance(action, str) or action not in ALL_ACTIONS:
+        return common.error(400, "action phải là 'complete', 'skip', 'recall' hoặc 'finish'")
 
     queue = common.get_queue(queue_id)
     if not queue:
         return common.error(404, f"Không tìm thấy phòng khám '{queue_id}'")
     current = int(queue.get("currentNumber", 0))
+
+    if action == "recall":
+        return _handle_recall(queue_id, queue, current)
+    if action == "finish":
+        return _handle_finish(queue_id, queue, current)
 
     nxt = common.waiting_tickets(queue_id, current, limit=1)
     if not nxt:
@@ -157,10 +415,12 @@ def handler(event, context):
         _transact(queue_id, current, nxt_number, prev, ACTIONS[action])
     except ClientError as e:
         if e.response["Error"]["Code"] == "TransactionCanceledException":
+            common.log("WARN", "CALL_NEXT_CONFLICT", queueId=queue_id, current=current, next=nxt_number)
             return common.error(409, "Số vừa được gọi bởi người khác, vui lòng bấm lại")
-        print(f"ERROR CallNext queue={queue_id}: {e}")
+        common.log("ERROR", "CALL_NEXT_FAILED", queueId=queue_id, error=str(e))
         return common.error(500, "Không gọi được số tiếp theo")
 
+    # Từ đây số đã được gọi thật trong DynamoDB -> mọi lỗi phía sau chỉ ghi log, vẫn trả 200
     queue = common.get_queue(queue_id)
     summary = queue_summary(queue)
     called = {
@@ -168,13 +428,20 @@ def handler(event, context):
         "ticketNumber": nxt_number,
         "displayNumber": nxt[0]["displayNumber"],
     }
-    push = broadcast(queue_id, {"type": "QUEUE_UPDATE", "called": called, **summary})
-    notified = notify_soon(queue, nxt_number)
-    print(f"Gọi {called['displayNumber']} queue={queue_id} ws={push} sns={notified}")
+    push = _safe_broadcast(queue_id, {"type": "QUEUE_UPDATE", "called": called, **summary})
+    try:
+        notified, sms_results = notify_soon(queue, nxt_number)
+    except Exception as e:
+        notified, sms_results = [], []
+        common.metric("SnsPublishFailed")
+        common.log("ERROR", "NOTIFY_FAILED", queueId=queue_id, error=str(e))
+    common.log("INFO", "CALL_NEXT", queueId=queue_id, called=called["displayNumber"], action=action,
+               previous=current, websocket=push, notified=notified, sms=sms_results)
     return common.response(200, {
         "called": called,
         "previous": {"ticketNumber": current, "status": ACTIONS[action]} if prev else None,
         "queue": summary,
         "websocket": push,
         "notified": notified,
+        "sms": sms_results,
     })
