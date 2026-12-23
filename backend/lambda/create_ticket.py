@@ -9,15 +9,21 @@ Cấp số thứ tự mới cho một phòng khám:
 
 Body (JSON, không bắt buộc): {"requestId": "<uuid do trình duyệt tạo>", "notify": true|false}
 """
+import json
+import os
 import re
+import secrets
 import time
 
+import boto3
 from botocore.exceptions import ClientError
 
 import common
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 IDEMPOTENCY_TTL_SECONDS = 24 * 3600
+TOPIC_ARN = os.environ.get("TOPIC_ARN", "")
+sns = boto3.client("sns")
 
 
 def _request_key(request_id):
@@ -40,6 +46,7 @@ def _result(queue, ticket, duplicate=False):
     ahead = common.count_waiting_before(queue["queueId"], current, ticket["ticketNumber"])
     return {
         "ticketId": ticket["ticketId"],
+        "accessCode": ticket.get("accessCode"),
         "queueId": queue["queueId"],
         "queueName": queue["name"],
         "ticketNumber": int(ticket["ticketNumber"]),
@@ -51,6 +58,10 @@ def _result(queue, ticket, duplicate=False):
         "peopleAhead": ahead,
         "estimatedWaitMinutes": common.estimate_minutes(ahead, queue),
         "avgServiceMinutes": int(queue.get("avgServiceMinutes", 10)),
+        "phoneMasked": common.mask_phone(ticket.get("phoneNumber")),
+        "smsStatus": ticket.get("smsStatus"),
+        "emailMasked": ticket.get("emailMasked"),
+        "emailStatus": ticket.get("emailStatus"),
         "duplicate": duplicate,
         "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác.",
     }
@@ -71,6 +82,22 @@ def handler(event, context):
     notify = body.get("notify", False)
     if not isinstance(notify, bool):
         return common.error(400, "notify phải là true hoặc false")
+
+    raw_phone = body.get("phoneNumber")
+    phone_e164 = None
+    if raw_phone is not None and raw_phone != "":
+        phone_e164 = common.normalize_vn_phone(raw_phone)
+        if not phone_e164:
+            return common.error(400, "Số điện thoại Việt Nam không hợp lệ (ví dụ: 0912345678 hoặc +84912345678)")
+        notify = True
+
+    raw_email = body.get("email")
+    email_norm = None
+    if raw_email is not None and raw_email != "":
+        email_norm = common.normalize_email(raw_email)
+        if not email_norm:
+            return common.error(400, "Địa chỉ email không hợp lệ (ví dụ: tenban@gmail.com)")
+        notify = True
 
     queue = common.get_queue(queue_id)
     if not queue:
@@ -95,7 +122,7 @@ def handler(event, context):
             ReturnValues="UPDATED_NEW",
         )
     except ClientError as e:
-        print(f"ERROR tăng bộ đếm queue={queue_id}: {e}")
+        common.log("ERROR", "COUNTER_FAILED", queueId=queue_id, error=str(e))
         return common.error(500, "Không cấp được số, vui lòng thử lại")
     number = int(updated["Attributes"]["lastIssued"])
 
@@ -103,11 +130,18 @@ def handler(event, context):
         "queueId": queue_id,
         "ticketNumber": number,
         "ticketId": common.ticket_id(queue_id, number),
+        "accessCode": secrets.token_hex(3).upper(),   # mã xác minh 6 ký tự khi tra cứu phiếu (Week 3)
         "displayNumber": common.display_number(queue, number),
         "status": common.WAITING,
         "notify": notify,
         "createdAt": common.now_iso(),
     }
+    if phone_e164:
+        ticket["phoneNumber"] = phone_e164
+        ticket["smsStatus"] = "PENDING"
+    if email_norm:
+        ticket["emailMasked"] = common.mask_email(email_norm)
+        ticket["emailStatus"] = "PENDING_CONFIRMATION" if TOPIC_ARN else "NO_TOPIC"
     writes = [{
         "Put": {
             "TableName": common.TICKETS_TABLE,
@@ -140,10 +174,34 @@ def handler(event, context):
             old = _existing_ticket(request_id)
             if old:
                 return common.response(200, _result(queue, old, duplicate=True))
-        print(f"ERROR lưu phiếu queue={queue_id} number={number}: {e}")
+        common.log("ERROR", "TICKET_SAVE_FAILED", queueId=queue_id, number=number, error=str(e))
         # Số `number` đã tăng nhưng không có phiếu -> CallNext bỏ qua số trống này.
         return common.error(500, "Lưu phiếu thất bại, vui lòng thử lại")
 
-    print(f"Cấp số {ticket['displayNumber']} cho queue={queue_id}")
+    # Nếu người bệnh nhập email -> đăng ký SNS Subscription kèm FilterPolicy theo đúng ticketId
+    if email_norm and TOPIC_ARN:
+        try:
+            sns.subscribe(
+                TopicArn=TOPIC_ARN,
+                Protocol="email",
+                Endpoint=email_norm,
+                Attributes={"FilterPolicy": json.dumps({"ticketId": [ticket["ticketId"]]})},
+            )
+            common.log("INFO", "EMAIL_SUBSCRIBED", ticketId=ticket["ticketId"], email=ticket["emailMasked"])
+        except Exception as e:
+            err_msg = str(e)[:200]
+            ticket["emailStatus"] = "SUBSCRIBE_FAILED"
+            common.log("ERROR", "EMAIL_SUBSCRIBE_FAILED", ticketId=ticket["ticketId"], email=ticket["emailMasked"], error=err_msg)
+            try:
+                common.tickets_table.update_item(
+                    Key={"queueId": queue_id, "ticketNumber": number},
+                    UpdateExpression="SET emailStatus = :st, emailError = :e",
+                    ExpressionAttributeValues={":st": "SUBSCRIBE_FAILED", ":e": err_msg},
+                )
+            except ClientError:
+                pass
+
+    common.log("INFO", "TICKET_CREATED", queueId=queue_id, displayNumber=ticket["displayNumber"], notify=notify)
+    common.metric("TicketsIssued")
     return common.response(201, _result(queue, ticket))
 
