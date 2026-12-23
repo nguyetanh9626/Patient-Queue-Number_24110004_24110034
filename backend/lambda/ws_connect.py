@@ -16,7 +16,7 @@ def handler(event, context):
     cid = event["requestContext"]["connectionId"]
     queue_id = (event.get("queryStringParameters") or {}).get("queueId", "")
     if not common.QUEUE_ID_RE.match(queue_id) or not common.get_queue(queue_id):
-        print(f"Từ chối kết nối {cid}: queueId không hợp lệ '{queue_id}'")
+        common.log("WARN", "WS_CONNECT_REJECTED", connectionId=cid, queueId=queue_id[:60])
         return {"statusCode": 400, "body": "queueId không hợp lệ"}
 
     common.connections_table.put_item(Item={
@@ -25,5 +25,5 @@ def handler(event, context):
         "connectedAt": common.now_iso(),
         "expiresAt": int(time.time()) + CONNECTION_TTL_SECONDS,
     })
-    print(f"Kết nối {cid} queue={queue_id}")
+    common.log("INFO", "WS_CONNECT", connectionId=cid, queueId=queue_id)
     return {"statusCode": 200, "body": "Connected"}

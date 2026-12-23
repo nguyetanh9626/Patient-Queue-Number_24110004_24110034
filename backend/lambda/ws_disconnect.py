@@ -8,5 +8,5 @@ import common
 def handler(event, context):
     cid = event["requestContext"]["connectionId"]
     common.connections_table.delete_item(Key={"connectionId": cid})
-    print(f"Ngắt kết nối {cid}")
+    common.log("INFO", "WS_DISCONNECT", connectionId=cid)
     return {"statusCode": 200, "body": "Disconnected"}
