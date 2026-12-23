@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Patient Queue System - Week 2: DynamoDB, Lambda (LabRole), API Gateway REST + WebSocket,
-  SNS, CloudFront (OAC) cho bucket web S3 da tao o Week 1. Khong tao IAM role/user nao.
+  Patient Queue System - Week 2/3: DynamoDB, Lambda (LabRole), API Gateway REST + WebSocket,
+  SNS, CloudWatch alarm/dashboard (Week 3), API key cho route nhan vien (Week 3),
+  CloudFront (OAC, tat mac dinh). Khong tao IAM role/user nao.
   Trien khai bang aws/deployment-scripts/deploy.sh (chay trong CloudShell).
 
 Parameters:
@@ -26,9 +27,41 @@ Parameters:
   OwnerNgan:
     Type: String
     Default: NguyenBaoNgan
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: >
+      Gia tri Access-Control-Allow-Origin (Week 3). Giao dien dang chay tren may (http://localhost:8080)
+      nen co the dat "http://localhost:8080" de thu hep CORS. Mac dinh "*" de khong anh huong demo.
+  AlarmEmail:
+    Type: String
+    Default: ""
+    Description: Email nhan canh bao CloudWatch (topic rieng pqs-alarms). De trong = alarm chi hien tren Console.
+  SmsMode:
+    Type: String
+    AllowedValues: ["live", "test"]
+    Default: "test"
+    Description: >
+      Che do SNS SMS: "live" goi sns.publish(PhoneNumber=...) that; "test" (mac dinh) dung cho Learner Lab
+      vi tai khoan 040942503357 bi chan PinpointSmsVoiceV2 (sms-voice:*), ghi trang thai TEST_MODE_NOT_SENT, khong gia lap thanh cong.
+  StaffUsername:
+    Type: String
+    Default: staff
+    Description: Ten dang nhap nhan vien (POST /staff/login).
+  StaffPassword:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Mat khau nhan vien (truyen qua bien moi truong khi chay deploy.sh, KHONG commit vao Git).
+  AuthSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Khoa bi mat ky HMAC token (tuy chon, de trong se suy tu StaffPassword).
 
 Conditions:
   HasEmail: !Not [!Equals [!Ref NotifyEmail, ""]]
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
   UseCloudFront: !Equals [!Ref EnableCloudFront, "true"]
 
 Resources:
@@ -122,6 +155,8 @@ Resources:
           QUEUES_TABLE: !Ref QueuesTable
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
         - { Key: Owner, Value: !Ref OwnerAnh }
@@ -142,6 +177,8 @@ Resources:
           QUEUES_TABLE: !Ref QueuesTable
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
         - { Key: Owner, Value: !Ref OwnerAnh }
@@ -162,6 +199,8 @@ Resources:
           QUEUES_TABLE: !Ref QueuesTable
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
         - { Key: Owner, Value: !Ref OwnerAnh }
@@ -183,7 +222,10 @@ Resources:
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
           TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          TOPIC_ARN: !Ref NotifyTopic
           NOTIFY_AHEAD: "3"
+          SMS_MODE: !Ref SmsMode
           WS_ENDPOINT: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
@@ -205,6 +247,8 @@ Resources:
           QUEUES_TABLE: !Ref QueuesTable
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
         - { Key: Owner, Value: !Ref OwnerNgan }
@@ -225,9 +269,32 @@ Resources:
           QUEUES_TABLE: !Ref QueuesTable
           TICKETS_TABLE: !Ref TicketsTable
           CONNECTIONS_TABLE: !Ref ConnectionsTable
+          TOPIC_ARN: !Ref NotifyTopic
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
       Tags:
         - { Key: Project, Value: PatientQueueSystem }
         - { Key: Owner, Value: !Ref OwnerNgan }
+
+  StaffAuthFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: pqs-StaffAuthorizer
+      Description: "POST /staff/login + API Gateway Lambda Authorizer (Bearer token) bao ve route nhan vien"
+      Runtime: python3.12
+      Handler: staff_auth.handler
+      Code: lambda
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          ALLOWED_ORIGIN: !Ref AllowedOrigin
+          STAFF_USERNAME: !Ref StaffUsername
+          STAFF_PASSWORD: !Ref StaffPassword
+          AUTH_SECRET: !Ref AuthSecret
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
 
   # ------------------------------------------------------------------ REST API (Anh)
   RestApi:
@@ -241,12 +308,53 @@ Resources:
       Body:
         openapi: 3.0.1
         info: { title: pqs-rest-api, version: "1.0" }
-        x-amazon-apigateway-gateway-responses:   # loi do API Gateway tra ve cung co CORS
+        x-amazon-apigateway-gateway-responses:   # loi do API Gateway tra ve (401/403 thieu token, 429...) cung co CORS
           DEFAULT_4XX:
-            responseParameters: { gatewayresponse.header.Access-Control-Allow-Origin: "'*'" }
+            responseParameters:
+              gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+              gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           DEFAULT_5XX:
-            responseParameters: { gatewayresponse.header.Access-Control-Allow-Origin: "'*'" }
+            responseParameters:
+              gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+              gatewayresponse.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+        # Week 3: API Gateway Lambda Token Authorizer (Authorization: Bearer <token>) bao ve 4 route nhan vien.
+        # Route nguoi benh (/queues, /queues/{id} GET, /tickets POST, /tickets/{id} GET) khong can dang nhap nhan vien.
+        components:
+          securitySchemes:
+            staff_auth:
+              type: apiKey
+              name: Authorization
+              in: header
+              x-amazon-apigateway-authtype: custom
+              x-amazon-apigateway-authorizer:
+                type: token
+                authorizerUri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${StaffAuthFunction.Arn}/invocations
+                authorizerResultTtlInSeconds: 0
         paths:
+          /staff/login:
+            post:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${StaffAuthFunction.Arn}/invocations
+            options:
+              responses:
+                "200":
+                  description: CORS preflight
+                  headers:
+                    Access-Control-Allow-Origin: { schema: { type: string } }
+                    Access-Control-Allow-Methods: { schema: { type: string } }
+                    Access-Control-Allow-Headers: { schema: { type: string } }
+              x-amazon-apigateway-integration:
+                type: mock
+                requestTemplates: { application/json: '{"statusCode": 200}' }
+                responses:
+                  default:
+                    statusCode: "200"
+                    responseParameters:
+                      method.response.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,PATCH,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           /queues:
             get:
               x-amazon-apigateway-integration:
@@ -260,15 +368,64 @@ Resources:
                 type: aws_proxy
                 httpMethod: POST
                 uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
+            patch:                         # Week 3: tam dung / mo lai nhan so (isOpen)
+              security: [{ staff_auth: [] }]
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CallNextFunction.Arn}/invocations
+            options:                       # preflight CORS cho PATCH co x-api-key
+              responses:
+                "200":
+                  description: CORS preflight
+                  headers:
+                    Access-Control-Allow-Origin: { schema: { type: string } }
+                    Access-Control-Allow-Methods: { schema: { type: string } }
+                    Access-Control-Allow-Headers: { schema: { type: string } }
+              x-amazon-apigateway-integration:
+                type: mock
+                requestTemplates: { application/json: '{"statusCode": 200}' }
+                responses:
+                  default:
+                    statusCode: "200"
+                    responseParameters:
+                      method.response.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,PATCH,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           /queues/{queueId}/statistics:
             parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
             get:
+              security: [{ staff_auth: [] }]
               x-amazon-apigateway-integration:
                 type: aws_proxy
                 httpMethod: POST
                 uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
+            options:                       # GET co header x-api-key -> trinh duyet gui preflight
+              responses:
+                "200":
+                  description: CORS preflight
+                  headers:
+                    Access-Control-Allow-Origin: { schema: { type: string } }
+                    Access-Control-Allow-Methods: { schema: { type: string } }
+                    Access-Control-Allow-Headers: { schema: { type: string } }
+              x-amazon-apigateway-integration:
+                type: mock
+                requestTemplates: { application/json: '{"statusCode": 200}' }
+                responses:
+                  default:
+                    statusCode: "200"
+                    responseParameters:
+                      method.response.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,PATCH,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           /queues/{queueId}/tickets:
             parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
+            get:                           # Week 3: danh sach phieu cho nhan vien
+              security: [{ staff_auth: [] }]
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
             post:
               x-amazon-apigateway-integration:
                 type: aws_proxy
@@ -289,12 +446,13 @@ Resources:
                   default:
                     statusCode: "200"
                     responseParameters:
-                      method.response.header.Access-Control-Allow-Origin: "'*'"
-                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
-                      method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+                      method.response.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,PATCH,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           /queues/{queueId}/call-next:
             parameters: [{ name: queueId, in: path, required: true, schema: { type: string } }]
             post:
+              security: [{ staff_auth: [] }]
               x-amazon-apigateway-integration:
                 type: aws_proxy
                 httpMethod: POST
@@ -314,9 +472,9 @@ Resources:
                   default:
                     statusCode: "200"
                     responseParameters:
-                      method.response.header.Access-Control-Allow-Origin: "'*'"
-                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
-                      method.response.header.Access-Control-Allow-Headers: "'Content-Type'"
+                      method.response.header.Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+                      method.response.header.Access-Control-Allow-Methods: "'GET,POST,PATCH,OPTIONS'"
+                      method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
           /tickets/{ticketId}:
             parameters: [{ name: ticketId, in: path, required: true, schema: { type: string } }]
             get:
@@ -370,6 +528,48 @@ Resources:
       FunctionName: !Ref CallNextFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+  StaffAuthPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref StaffAuthFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
+
+  # ------------------------------------------------------------------ API key nhan vien (Week 3)
+  # Khong phai dang nhap tung nguoi: 1 ma truy cap chung cho quay nhan vien, gia tri do API Gateway
+  # tu sinh (khong nam trong code/Git). Lay bang: aws apigateway get-api-key --api-key <StaffApiKeyId> --include-value
+  StaffApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    DependsOn: RestStage
+    Properties:
+      Name: pqs-staff-key
+      Description: Ma truy cap route nhan vien (call-next, statistics, danh sach phieu)
+      Enabled: true
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  StaffUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    DependsOn: RestStage
+    Properties:
+      UsagePlanName: pqs-staff-plan
+      Description: Gioi han request cua quay nhan vien
+      ApiStages:
+        - { ApiId: !Ref RestApi, Stage: !Ref StageName }
+      Throttle: { RateLimit: 10, BurstLimit: 10 }
+      Quota: { Limit: 20000, Period: DAY }
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerAnh }
+
+  StaffUsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref StaffApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref StaffUsagePlan
 
   # ------------------------------------------------------------------ WebSocket API (Ngan)
   WebSocketApi:
@@ -433,6 +633,157 @@ Resources:
       FunctionName: !Ref WsDisconnectFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*
+
+  # ------------------------------------------------------------------ CloudWatch (Week 3, Ngan)
+  # 4 alarm (free tier 10 alarm metric) + 1 dashboard (free tier 3). Khong tao log group trong template
+  # vi Lambda da tu tao /aws/lambda/pqs-* tu Week 2 -> tao lai se loi "already exists".
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+    Properties:
+      TopicName: pqs-alarms
+      DisplayName: PQS-Alarm
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  RestApi5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: pqs-rest-api-5xx
+      AlarmDescription: REST API tra loi 5xx (Lambda loi, het thoi gian, khong goi duoc Lambda)
+      Namespace: AWS/ApiGateway
+      MetricName: 5XXError
+      Dimensions:
+        - { Name: ApiName, Value: pqs-rest-api }
+        - { Name: Stage, Value: !Ref StageName }
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: pqs-lambda-errors
+      AlarmDescription: Tong loi Lambda trong Region (tai khoan Lab chi co cac function pqs-*)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  LambdaThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: pqs-lambda-throttles
+      AlarmDescription: Lambda bi throttle (Learner Lab gioi han khoang 10 Lambda dong thoi)
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  SnsPublishFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: pqs-sns-publish-failed
+      AlarmDescription: CallNext khong gui duoc thong bao SNS (metric EMF PatientQueue/SnsPublishFailed)
+      Namespace: PatientQueue
+      MetricName: SnsPublishFailed
+      Dimensions:
+        - { Name: Function, Value: pqs-CallNext }
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+      Tags:
+        - { Key: Project, Value: PatientQueueSystem }
+        - { Key: Owner, Value: !Ref OwnerNgan }
+
+  MonitoringDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: pqs-dashboard
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Lambda - so lan goi (Invocations)", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["AWS/Lambda", "Invocations", "FunctionName", "pqs-CreateTicket"], ["...", "pqs-GetQueue"], ["...", "pqs-GetTicket"],
+              ["...", "pqs-CallNext"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"]]}},
+          {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Lambda - loi (Errors) va throttle", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["AWS/Lambda", "Errors", "FunctionName", "pqs-CreateTicket"], ["...", "pqs-GetQueue"], ["...", "pqs-GetTicket"],
+              ["...", "pqs-CallNext"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"],
+              ["AWS/Lambda", "Throttles", {"label": "Throttles (toan Region)"}]]}},
+          {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6, "properties": {
+            "title": "Lambda - thoi gian thuc thi (ms)", "region": "${AWS::Region}", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["AWS/Lambda", "Duration", "FunctionName", "pqs-CreateTicket", {"stat": "Average"}],
+              ["...", {"stat": "Maximum"}],
+              ["AWS/Lambda", "Duration", "FunctionName", "pqs-CallNext", {"stat": "Average"}],
+              ["...", {"stat": "Maximum"}],
+              ["AWS/Lambda", "Duration", "FunctionName", "pqs-GetQueue", {"stat": "Average"}],
+              ["AWS/Lambda", "ConcurrentExecutions", {"stat": "Maximum", "label": "ConcurrentExecutions (toan Region)", "yAxis": "right"}]]}},
+          {"type": "metric", "x": 12, "y": 6, "width": 12, "height": 6, "properties": {
+            "title": "REST API pqs-rest-api - request, 4xx, 5xx", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["AWS/ApiGateway", "Count", "ApiName", "pqs-rest-api", "Stage", "${StageName}"],
+              [".", "4XXError", ".", ".", ".", "."],
+              [".", "5XXError", ".", ".", ".", "."],
+              [".", "Latency", ".", ".", ".", ".", {"stat": "Average", "yAxis": "right"}]]}},
+          {"type": "metric", "x": 0, "y": 12, "width": 12, "height": 6, "properties": {
+            "title": "WebSocket pqs-ws-api - ket noi, tin nhan, loi", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["AWS/ApiGateway", "ConnectCount", "ApiId", "${WebSocketApi}", "Stage", "${StageName}"],
+              [".", "MessageCount", ".", ".", ".", "."],
+              [".", "IntegrationError", ".", ".", ".", "."],
+              [".", "ClientError", ".", ".", ".", "."]]}},
+          {"type": "metric", "x": 12, "y": 12, "width": 12, "height": 6, "properties": {
+            "title": "Nghiep vu (EMF, namespace PatientQueue)", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
+            "metrics": [
+              ["PatientQueue", "TicketsIssued", "Function", "pqs-CreateTicket"],
+              [".", "WsMessagesSent", ".", "pqs-CallNext"],
+              [".", "SnsPublished", ".", "pqs-CallNext"],
+              [".", "SnsPublishFailed", ".", "pqs-CallNext"],
+              [".", "WsBroadcastErrors", ".", "pqs-CallNext"]]}},
+          {"type": "log", "x": 0, "y": 18, "width": 24, "height": 6, "properties": {
+            "title": "Log ERROR/WARN gan nhat cua cac Lambda pqs-*", "region": "${AWS::Region}", "view": "table",
+            "query": "SOURCE '/aws/lambda/pqs-CreateTicket' | SOURCE '/aws/lambda/pqs-CallNext' | SOURCE '/aws/lambda/pqs-GetQueue' | SOURCE '/aws/lambda/pqs-GetTicket' | SOURCE '/aws/lambda/pqs-WebSocketConnect' | fields @timestamp, @log, level, event, queueId, error, @message | filter level = 'ERROR' or level = 'WARN' or @message like /Task timed out|Traceback/ | sort @timestamp desc | limit 50"}}
+        ]}
 
   # ------------------------------------------------------------------ CloudFront + OAC (Anh)
   # Bucket van giu Block Public Access. Chi CloudFront (dung OAC) doc duoc thu muc web/.
@@ -499,3 +850,8 @@ Outputs:
     Value: !Sub https://${WebDistribution.DomainName}
   TopicArn:
     Value: !Ref NotifyTopic
+  StaffApiKeyId:
+    Description: Id cua API key nhan vien (KHONG phai gia tri key). Lay gia tri bang get-api-key --include-value
+    Value: !Ref StaffApiKey
+  DashboardUrl:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/pqs-dashboard

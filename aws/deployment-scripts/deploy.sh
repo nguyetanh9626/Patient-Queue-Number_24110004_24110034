@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Week 2 - Triển khai Patient Queue System lên AWS Learner Lab
+# Week 2/3 - Triển khai Patient Queue System lên AWS Learner Lab
 # Chạy trong AWS CloudShell, tại THƯ MỤC GỐC của repository:
 #
 #   git clone https://github.com/nguyetanh9626/Patient-Queue-Number_24110004_24110034.git
 #   cd Patient-Queue-Number_24110004_24110034
 #   export NOTIFY_EMAIL="email-thu-nghiem@example.com"   # tùy chọn, KHÔNG ghi vào Git
+#   export ALARM_EMAIL="email-canh-bao@example.com"      # tùy chọn (Week 3), nhận cảnh báo CloudWatch
+#   export ALLOWED_ORIGIN="http://localhost:8080"        # tùy chọn (Week 3), mặc định "*"
 #   bash aws/deployment-scripts/deploy.sh 2>&1 | tee deploy_output_$(date +%Y%m%d_%H%M).txt
 #
 # Tùy chọn:
 #   ENABLE_CLOUDFRONT=true    thử CloudFront + OAC (Learner Lab hiện chặn quyền này)
-#   STACK_NAME=pqs-week2      tên stack CloudFormation
+#   STACK_NAME=pqs-week2      tên stack CloudFormation (dùng lại stack cũ, không tạo trùng)
 #
 # Script KHÔNG tạo IAM user/role (Lambda dùng LabRole), KHÔNG tạo EC2,
 # KHÔNG tắt Block Public Access của bucket. Chạy lại nhiều lần vẫn an toàn.
@@ -21,6 +23,12 @@ REGION="${REGION:-us-east-1}"
 STACK_NAME="${STACK_NAME:-pqs-week2}"
 ENABLE_CLOUDFRONT="${ENABLE_CLOUDFRONT:-false}"   # Learner Lab chặn OAC/OAI (16/12/2026)
 NOTIFY_EMAIL="${NOTIFY_EMAIL:-}"
+ALARM_EMAIL="${ALARM_EMAIL:-}"
+ALLOWED_ORIGIN="${ALLOWED_ORIGIN:-*}"
+SMS_MODE="${SMS_MODE:-test}"
+STAFF_USERNAME="${STAFF_USERNAME:-staff}"
+STAFF_PASSWORD="${STAFF_PASSWORD:-}"
+AUTH_SECRET="${AUTH_SECRET:-}"
 export AWS_DEFAULT_REGION="$REGION"
 
 case "$REGION" in us-east-1|us-west-2) ;; *) echo "LOI: chi dung us-east-1 hoac us-west-2"; exit 1 ;; esac
@@ -52,7 +60,7 @@ line "4. TAO / CAP NHAT STACK $STACK_NAME (co the mat 5-15 phut neu tao CloudFro
 aws cloudformation deploy \
   --stack-name "$STACK_NAME" \
   --template-file /tmp/pqs-packaged.yaml \
-  --parameter-overrides WebBucketName="$BUCKET" NotifyEmail="$NOTIFY_EMAIL" EnableCloudFront="$ENABLE_CLOUDFRONT" \
+  --parameter-overrides WebBucketName="$BUCKET" NotifyEmail="$NOTIFY_EMAIL" AlarmEmail="$ALARM_EMAIL" AllowedOrigin="$ALLOWED_ORIGIN" SmsMode="$SMS_MODE" StaffUsername="$STAFF_USERNAME" StaffPassword="$STAFF_PASSWORD" AuthSecret="$AUTH_SECRET" EnableCloudFront="$ENABLE_CLOUDFRONT" \
   --tags Project=PatientQueueSystem \
   --no-fail-on-empty-changeset
 
@@ -60,10 +68,16 @@ out() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
           --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 REST_URL=$(out RestApiUrl); REST_ID=$(out RestApiId); WS_URL=$(out WebSocketUrl)
 WEB_URL=$(out WebsiteUrl); TOPIC_ARN=$(out TopicArn)
+STAFF_KEY_ID=$(out StaffApiKeyId); DASHBOARD_URL=$(out DashboardUrl)
 
 # CloudFormation không tự deploy lại REST API khi định nghĩa API thay đổi -> deploy lại stage
 aws apigateway create-deployment --rest-api-id "$REST_ID" --stage-name prod \
   --description "deploy.sh $(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query id --output text
+
+# Week 3: đặt thời gian giữ log 14 ngày cho các log group đã tồn tại để tiết kiệm chi phí Learner Lab
+for fn in pqs-CreateTicket pqs-GetQueue pqs-GetTicket pqs-CallNext pqs-WebSocketConnect pqs-WebSocketDisconnect pqs-StaffAuthorizer; do
+  aws logs put-retention-policy --log-group-name "/aws/lambda/$fn" --retention-in-days 14 2>/dev/null || true
+done
 
 line "5. NAP DU LIEU MAU (chi khi bang pqs-Queues dang rong)"
 COUNT=$(aws dynamodb scan --table-name pqs-Queues --select COUNT --query Count --output text)
@@ -91,8 +105,15 @@ line "7. KET QUA"
 echo "REST API     : $REST_URL"
 echo "WebSocket    : $WS_URL"
 echo "SNS topic    : $TOPIC_ARN"
+echo "Staff Key ID : $STAFF_KEY_ID  (KHONG in gia tri key ra log)"
+echo "  Lay gia tri key trong CloudShell (nhap vao trang nhan vien):"
+echo "  aws apigateway get-api-key --api-key $STAFF_KEY_ID --include-value --query value --output text"
+echo "CloudWatch   : $DASHBOARD_URL"
+echo "CORS Origin  : $ALLOWED_ORIGIN"
+echo "SNS SMS Mode : $SMS_MODE  (test = khong gia lap gui that tren Learner Lab; live = goi sns.publish PhoneNumber)"
 echo "Website      : ${WEB_URL:-'(khong dung CloudFront - xem README muc chay giao dien tren may)'}"
-[ -n "$NOTIFY_EMAIL" ] && echo "Nho mo email va bam 'Confirm subscription' cua AWS Notifications."
+[ -n "$NOTIFY_EMAIL" ] && echo "Nho mo email va bam 'Confirm subscription' cua AWS Notifications (pqs-notify)."
+[ -n "$ALARM_EMAIL" ] && echo "Nho mo email va bam 'Confirm subscription' cho canh bao CloudWatch (pqs-alarms)."
 echo "Tai nguyen co tag Project=PatientQueueSystem:"
 aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=PatientQueueSystem \
   --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n'
