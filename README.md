@@ -7,7 +7,7 @@
 | Sinh viên 1 | Phan Minh Nguyệt Anh – 24110004 |
 | Sinh viên 2 | Nguyễn Bảo Ngân – 24110034 |
 | Môi trường | AWS Academy Learner Lab, Region `us-east-1`, tài khoản chung `040942503357` |
-| Thời gian | 4 tuần – hiện tại: **Week 2** |
+| Thời gian | 4 tuần – hiện tại: **Week 3** |
 
 ## 1. Giới thiệu
 
@@ -29,7 +29,8 @@ Serverless, không có máy chủ chạy liên tục:
 | Amazon S3 | Lưu web tĩnh trong bucket riêng tư (Learner Lab chặn CloudFront OAC/OAI nên giao diện chạy trên máy, gọi API thật) |
 | API Gateway REST API `pqs-rest-api` | Lấy số, xem hàng đợi/phiếu/thống kê, gọi số |
 | API Gateway WebSocket API `pqs-ws-api` | Đẩy số mới tới màn hình gọi số |
-| AWS Lambda (Python 3.12, role **LabRole**) | 6 function xử lý nghiệp vụ |
+| AWS Lambda (Python 3.12, role **LabRole**) | 7 function xử lý nghiệp vụ & `pqs-StaffAuthorizer` (đăng nhập + Lambda Token Authorizer) |
+| Amazon CloudWatch | Dashboard `pqs-dashboard`, 4 Alarm (`OK`), log JSON có `requestId`, metric EMF, log retention 14 ngày |
 | Amazon DynamoDB (On-Demand) | `pqs-Queues`, `pqs-Tickets`, `pqs-Connections` |
 | Amazon SNS `pqs-notify` + SNS SMS | Thông báo sắp đến lượt (Email Topic + tích hợp SMS SĐT Việt Nam `+84` với chế độ `live`/`test` do Learner Lab chặn `PinpointSmsVoiceV2`) |
 | AWS CloudFormation | Dựng toàn bộ tài nguyên Week 2 từ `backend/template.yaml` |
@@ -167,7 +168,7 @@ Lưu ý: xóa stack sẽ **xóa cả dữ liệu** trong 3 bảng DynamoDB. Buck
 |---|---|---|
 | Week 1 | Tìm hiểu dịch vụ, kiến trúc v1, Git, tagging plan, S3 bucket, kiểm tra VPC/LabRole | Hoàn thành – [docs/Week1_Report.md](docs/Week1_Report.md) |
 | Week 2 | Backend serverless trên AWS, giao diện 3 khu vực, kiểm thử | Đã triển khai stack `pqs-week2` (16/12/2026) và kiểm thử TC01–TC10 trên AWS. Code đã commit, worklog đã điền giờ – xem [docs/Week2_Report.md](docs/Week2_Report.md) |
-| Week 3 | Bảo vệ API nhân viên, CloudWatch alarm/dashboard, hoàn thiện IaC | Chưa bắt đầu |
-| Week 4 | Kiểm thử tổng thể, chi phí, dọn dẹp, báo cáo, demo | Chưa bắt đầu |
+| Week 3 | Tích hợp, bảo mật (Lambda Authorizer, CORS, `accessCode`), CloudWatch, IaC, SNS Filter Policy | Hoàn thành – [docs/Week3_Report.md](docs/Week3_Report.md), [docs/Week3_Test_Report.md](docs/Week3_Test_Report.md), [docs/Week3_Worklog.md](docs/Week3_Worklog.md) |
+| Week 4 | Kiểm thử tổng thể cuối cùng, sơ đồ kiến trúc v2, chi phí, dọn dẹp, báo cáo, demo | Chưa bắt đầu |
 
-Còn thiếu / để sang Week 3: sơ đồ kiến trúc v2; xác thực trang nhân viên; các API gọi lại, hoàn thành riêng, tạm dừng/mở lại, danh sách phiếu; mã xác minh khi tra cứu phiếu; cập nhật bản web mới lên S3; CloudWatch alarm/dashboard; reset số theo ngày; thời gian khám trung bình tính từ dữ liệu thật.
+Còn lại cho Week 4: sơ đồ kiến trúc v2; deploy & chụp bổ sung minh chứng bản `pqs-StaffAuthorizer` và `accessCode` trên AWS; đánh giá chi phí tổng thể, diễn tập demo và dọn dẹp tài nguyên sau bảo vệ.
