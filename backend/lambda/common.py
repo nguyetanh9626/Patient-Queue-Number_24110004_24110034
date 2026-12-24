@@ -173,13 +173,26 @@ def count_waiting_before(queue_id, current_number, ticket_number):
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+_CURRENT_REQUEST_ID = ""
+
+
+def set_request_id(context):
+    """Lưu aws_request_id của lượt gọi Lambda hiện tại để gắn vào mọi dòng log JSON."""
+    global _CURRENT_REQUEST_ID
+    _CURRENT_REQUEST_ID = getattr(context, "aws_request_id", "") if context else ""
+
+
 def log(level, event, **fields):
     """Ghi log dạng JSON 1 dòng để lọc bằng CloudWatch Logs Insights.
 
-    Ví dụ truy vấn: fields @timestamp, event, queueId | filter level = "ERROR"
+    Ví dụ truy vấn: fields @timestamp, requestId, event, queueId | filter level = "ERROR"
     Không ghi thông tin cá nhân (phiếu không có tên/SĐT/email).
     """
-    print(json.dumps({"level": level, "event": event, **fields}, ensure_ascii=False, default=str))
+    entry = {"level": level, "event": event}
+    if _CURRENT_REQUEST_ID:
+        entry["requestId"] = _CURRENT_REQUEST_ID
+    entry.update(fields)
+    print(json.dumps(entry, ensure_ascii=False, default=str))
 
 
 def metric(name, value=1, unit="Count", function=""):

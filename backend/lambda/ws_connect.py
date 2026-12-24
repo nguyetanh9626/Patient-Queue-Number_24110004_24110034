@@ -13,6 +13,7 @@ CONNECTION_TTL_SECONDS = 3 * 3600
 
 
 def handler(event, context):
+    common.set_request_id(context)
     cid = event["requestContext"]["connectionId"]
     queue_id = (event.get("queryStringParameters") or {}).get("queueId", "")
     if not common.QUEUE_ID_RE.match(queue_id) or not common.get_queue(queue_id):

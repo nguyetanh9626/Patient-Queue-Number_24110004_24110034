@@ -378,6 +378,7 @@ def _handle_finish(queue_id, queue, current):
 
 
 def handler(event, context):
+    common.set_request_id(context)
     queue_id = common.path_param(event, "queueId")
     if not queue_id or not common.QUEUE_ID_RE.match(queue_id):
         return common.error(400, "queueId không hợp lệ")
@@ -435,6 +436,8 @@ def handler(event, context):
         notified, sms_results = [], []
         common.metric("SnsPublishFailed")
         common.log("ERROR", "NOTIFY_FAILED", queueId=queue_id, error=str(e))
+    common.metric("CallsMade")
+    common.metric("WaitingCount", summary["waitingCount"])
     common.log("INFO", "CALL_NEXT", queueId=queue_id, called=called["displayNumber"], action=action,
                previous=current, websocket=push, notified=notified, sms=sms_results)
     return common.response(200, {

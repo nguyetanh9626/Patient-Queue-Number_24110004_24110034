@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Patient Queue System - Week 2/3: DynamoDB, Lambda (LabRole), API Gateway REST + WebSocket,
-  SNS, CloudWatch alarm/dashboard (Week 3), API key cho route nhan vien (Week 3),
+  SNS, CloudWatch alarm/dashboard (Week 3), Lambda Token Authorizer cho route nhan vien (Week 3),
   CloudFront (OAC, tat mac dinh). Khong tao IAM role/user nao.
   Trien khai bang aws/deployment-scripts/deploy.sh (chay trong CloudShell).
 
@@ -374,7 +374,7 @@ Resources:
                 type: aws_proxy
                 httpMethod: POST
                 uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CallNextFunction.Arn}/invocations
-            options:                       # preflight CORS cho PATCH co x-api-key
+            options:                       # preflight CORS cho PATCH co Authorization
               responses:
                 "200":
                   description: CORS preflight
@@ -400,7 +400,7 @@ Resources:
                 type: aws_proxy
                 httpMethod: POST
                 uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetQueueFunction.Arn}/invocations
-            options:                       # GET co header x-api-key -> trinh duyet gui preflight
+            options:                       # GET co header Authorization -> trinh duyet gui preflight
               responses:
                 "200":
                   description: CORS preflight
@@ -535,41 +535,6 @@ Resources:
       FunctionName: !Ref StaffAuthFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*
-
-  # ------------------------------------------------------------------ API key nhan vien (Week 3)
-  # Khong phai dang nhap tung nguoi: 1 ma truy cap chung cho quay nhan vien, gia tri do API Gateway
-  # tu sinh (khong nam trong code/Git). Lay bang: aws apigateway get-api-key --api-key <StaffApiKeyId> --include-value
-  StaffApiKey:
-    Type: AWS::ApiGateway::ApiKey
-    DependsOn: RestStage
-    Properties:
-      Name: pqs-staff-key
-      Description: Ma truy cap route nhan vien (call-next, statistics, danh sach phieu)
-      Enabled: true
-      Tags:
-        - { Key: Project, Value: PatientQueueSystem }
-        - { Key: Owner, Value: !Ref OwnerAnh }
-
-  StaffUsagePlan:
-    Type: AWS::ApiGateway::UsagePlan
-    DependsOn: RestStage
-    Properties:
-      UsagePlanName: pqs-staff-plan
-      Description: Gioi han request cua quay nhan vien
-      ApiStages:
-        - { ApiId: !Ref RestApi, Stage: !Ref StageName }
-      Throttle: { RateLimit: 10, BurstLimit: 10 }
-      Quota: { Limit: 20000, Period: DAY }
-      Tags:
-        - { Key: Project, Value: PatientQueueSystem }
-        - { Key: Owner, Value: !Ref OwnerAnh }
-
-  StaffUsagePlanKey:
-    Type: AWS::ApiGateway::UsagePlanKey
-    Properties:
-      KeyId: !Ref StaffApiKey
-      KeyType: API_KEY
-      UsagePlanId: !Ref StaffUsagePlan
 
   # ------------------------------------------------------------------ WebSocket API (Ngan)
   WebSocketApi:
@@ -742,12 +707,12 @@ Resources:
             "title": "Lambda - so lan goi (Invocations)", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
             "metrics": [
               ["AWS/Lambda", "Invocations", "FunctionName", "pqs-CreateTicket"], ["...", "pqs-GetQueue"], ["...", "pqs-GetTicket"],
-              ["...", "pqs-CallNext"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"]]}},
+              ["...", "pqs-CallNext"], ["...", "pqs-StaffAuthorizer"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"]]}},
           {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {
             "title": "Lambda - loi (Errors) va throttle", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
             "metrics": [
               ["AWS/Lambda", "Errors", "FunctionName", "pqs-CreateTicket"], ["...", "pqs-GetQueue"], ["...", "pqs-GetTicket"],
-              ["...", "pqs-CallNext"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"],
+              ["...", "pqs-CallNext"], ["...", "pqs-StaffAuthorizer"], ["...", "pqs-WebSocketConnect"], ["...", "pqs-WebSocketDisconnect"],
               ["AWS/Lambda", "Throttles", {"label": "Throttles (toan Region)"}]]}},
           {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6, "properties": {
             "title": "Lambda - thoi gian thuc thi (ms)", "region": "${AWS::Region}", "period": 300, "view": "timeSeries",
@@ -776,13 +741,15 @@ Resources:
             "title": "Nghiep vu (EMF, namespace PatientQueue)", "region": "${AWS::Region}", "stat": "Sum", "period": 300, "view": "timeSeries",
             "metrics": [
               ["PatientQueue", "TicketsIssued", "Function", "pqs-CreateTicket"],
+              [".", "CallsMade", ".", "pqs-CallNext"],
+              [".", "WaitingCount", ".", "pqs-CallNext", {"stat": "Maximum"}],
               [".", "WsMessagesSent", ".", "pqs-CallNext"],
               [".", "SnsPublished", ".", "pqs-CallNext"],
               [".", "SnsPublishFailed", ".", "pqs-CallNext"],
               [".", "WsBroadcastErrors", ".", "pqs-CallNext"]]}},
           {"type": "log", "x": 0, "y": 18, "width": 24, "height": 6, "properties": {
             "title": "Log ERROR/WARN gan nhat cua cac Lambda pqs-*", "region": "${AWS::Region}", "view": "table",
-            "query": "SOURCE '/aws/lambda/pqs-CreateTicket' | SOURCE '/aws/lambda/pqs-CallNext' | SOURCE '/aws/lambda/pqs-GetQueue' | SOURCE '/aws/lambda/pqs-GetTicket' | SOURCE '/aws/lambda/pqs-WebSocketConnect' | fields @timestamp, @log, level, event, queueId, error, @message | filter level = 'ERROR' or level = 'WARN' or @message like /Task timed out|Traceback/ | sort @timestamp desc | limit 50"}}
+            "query": "SOURCE '/aws/lambda/pqs-CreateTicket' | SOURCE '/aws/lambda/pqs-CallNext' | SOURCE '/aws/lambda/pqs-GetQueue' | SOURCE '/aws/lambda/pqs-GetTicket' | SOURCE '/aws/lambda/pqs-StaffAuthorizer' | SOURCE '/aws/lambda/pqs-WebSocketConnect' | fields @timestamp, @log, requestId, level, event, queueId, error, @message | filter level = 'ERROR' or level = 'WARN' or @message like /Task timed out|Traceback/ | sort @timestamp desc | limit 50"}}
         ]}
 
   # ------------------------------------------------------------------ CloudFront + OAC (Anh)
@@ -850,8 +817,8 @@ Outputs:
     Value: !Sub https://${WebDistribution.DomainName}
   TopicArn:
     Value: !Ref NotifyTopic
-  StaffApiKeyId:
-    Description: Id cua API key nhan vien (KHONG phai gia tri key). Lay gia tri bang get-api-key --include-value
-    Value: !Ref StaffApiKey
+  StaffAuthorizerArn:
+    Description: ARN cua Lambda pqs-StaffAuthorizer (dang nhap + API Gateway Token Authorizer)
+    Value: !GetAtt StaffAuthFunction.Arn
   DashboardUrl:
     Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/pqs-dashboard

@@ -33,6 +33,9 @@ export AWS_DEFAULT_REGION="$REGION"
 
 case "$REGION" in us-east-1|us-west-2) ;; *) echo "LOI: chi dung us-east-1 hoac us-west-2"; exit 1 ;; esac
 [ -f backend/template.yaml ] || { echo "LOI: hay chay script tai thu muc goc cua repo"; exit 1; }
+if [ -z "$STAFF_PASSWORD" ]; then
+  echo "CANH BAO: chua dat bien STAFF_PASSWORD -> POST /staff/login se tra 500 cho den khi dat STAFF_PASSWORD."
+fi
 
 line() { echo; echo "=================== $* ==================="; }
 
@@ -68,7 +71,8 @@ out() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
           --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 REST_URL=$(out RestApiUrl); REST_ID=$(out RestApiId); WS_URL=$(out WebSocketUrl)
 WEB_URL=$(out WebsiteUrl); TOPIC_ARN=$(out TopicArn)
-STAFF_KEY_ID=$(out StaffApiKeyId); DASHBOARD_URL=$(out DashboardUrl)
+DASHBOARD_URL=$(out DashboardUrl)
+[ -n "$REST_ID" ] && [ "$REST_ID" != "None" ] || { echo "LOI: khong doc duoc RestApiId tu stack $STACK_NAME"; exit 1; }
 
 # CloudFormation không tự deploy lại REST API khi định nghĩa API thay đổi -> deploy lại stage
 aws apigateway create-deployment --rest-api-id "$REST_ID" --stage-name prod \
@@ -105,9 +109,7 @@ line "7. KET QUA"
 echo "REST API     : $REST_URL"
 echo "WebSocket    : $WS_URL"
 echo "SNS topic    : $TOPIC_ARN"
-echo "Staff Key ID : $STAFF_KEY_ID  (KHONG in gia tri key ra log)"
-echo "  Lay gia tri key trong CloudShell (nhap vao trang nhan vien):"
-echo "  aws apigateway get-api-key --api-key $STAFF_KEY_ID --include-value --query value --output text"
+echo "Staff Auth   : API Gateway Lambda Authorizer (POST $REST_URL/staff/login, username=$STAFF_USERNAME)"
 echo "CloudWatch   : $DASHBOARD_URL"
 echo "CORS Origin  : $ALLOWED_ORIGIN"
 echo "SNS SMS Mode : $SMS_MODE  (test = khong gia lap gui that tren Learner Lab; live = goi sns.publish PhoneNumber)"

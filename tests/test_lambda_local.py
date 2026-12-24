@@ -63,13 +63,16 @@ class LambdaLogicTest(unittest.TestCase):
 
         self.topic = boto3.client("sns").create_topic(Name="pqs-notify")["TopicArn"]
         for name in [m for m in sys.modules if m in ("common", "create_ticket", "get_queue", "get_ticket",
-                                                       "call_next", "ws_connect", "ws_disconnect")]:
+                                                       "call_next", "ws_connect", "ws_disconnect", "staff_auth")]:
             del sys.modules[name]          # import lại để boto3 trỏ vào moto
         os.environ["TOPIC_ARN"] = self.topic
         os.environ["WS_ENDPOINT"] = ""
-        import call_next, create_ticket, get_queue, get_ticket, ws_connect, ws_disconnect
+        os.environ["STAFF_USERNAME"] = "staff"
+        os.environ["STAFF_PASSWORD"] = "TestPass123!"
+        os.environ["AUTH_SECRET"] = "unit-test-secret"
+        import call_next, create_ticket, get_queue, get_ticket, staff_auth, ws_connect, ws_disconnect
         self.ct, self.gq, self.gt, self.cn = create_ticket, get_queue, get_ticket, call_next
-        self.wc, self.wd = ws_connect, ws_disconnect
+        self.wc, self.wd, self.sa = ws_connect, ws_disconnect, staff_auth
 
     def tearDown(self):
         self.mock.stop()
@@ -116,9 +119,15 @@ class LambdaLogicTest(unittest.TestCase):
         self.assertEqual(call(self.cn.handler, "/queues/{queueId}/call-next", {"queueId": "nhi"},
                               {"action": "xoa"})[0], 400)
 
+    def get_t(self, tid, code=None):
+        qs = {"code": code} if code is not None else None
+        return call_qs(self.gt.handler, "/tickets/{ticketId}", {"ticketId": tid}, qs)
+
     def test_call_next_flow(self):
+        codes = {}
         for _ in range(4):
-            self.take()
+            _, b = self.take()
+            codes[b["ticketId"]] = b["accessCode"]
         cn = lambda body=None: call(self.cn.handler, "/queues/{queueId}/call-next",
                                     {"queueId": "noi-tong-quat"}, body or {})
         status, body = cn()
@@ -128,9 +137,9 @@ class LambdaLogicTest(unittest.TestCase):
         self.assertEqual(body["called"]["ticketNumber"], 2)
         self.assertEqual(body["previous"]["status"], "SKIPPED")
 
-        _, t = call(self.gt.handler, "/tickets/{ticketId}", {"ticketId": "noi-tong-quat-4"})
+        _, t = self.get_t("noi-tong-quat-4", codes["noi-tong-quat-4"])
         self.assertEqual((t["status"], t["peopleAhead"], t["estimatedWaitMinutes"]), ("WAITING", 1, 10))
-        _, t = call(self.gt.handler, "/tickets/{ticketId}", {"ticketId": "noi-tong-quat-2"})
+        _, t = self.get_t("noi-tong-quat-2", codes["noi-tong-quat-2"])
         self.assertEqual((t["status"], t["estimatedWaitMinutes"]), ("CALLED", 0))
 
         cn(); cn()
@@ -159,6 +168,257 @@ class LambdaLogicTest(unittest.TestCase):
         self.assertEqual([i["connectionId"] for i in items], ["conn-1"])
         self.wd.handler(ev, None)
         self.assertEqual(boto3.resource("dynamodb").Table("pqs-Connections").scan()["Items"], [])
+
+    # ------------------------------------------------------------------ Week 3
+    def cn_call(self, body=None, queue="noi-tong-quat"):
+        return call(self.cn.handler, "/queues/{queueId}/call-next", {"queueId": queue}, body or {})
+
+    def test_w3_sns_failure_unmarks_and_retries(self):
+        """SNS lỗi -> không giữ notifiedAt, CallNext vẫn 200; lần gọi sau gửi lại đúng 1 lần."""
+        from botocore.exceptions import ClientError
+        def fail(**kw):
+            raise ClientError({"Error": {"Code": "InternalError", "Message": "giả lập lỗi"}}, "Publish")
+        for i in range(6):
+            self.take(notify=(i == 4))                      # số 5 đăng ký
+        self.cn_call()                                      # gọi 1
+        self.cn.sns.publish = fail
+        status, body = self.cn_call()                       # gọi 2: số 5 vào 3 lượt, SNS lỗi
+        self.assertEqual((status, body["notified"]), (200, []))
+        item = boto3.resource("dynamodb").Table("pqs-Tickets").get_item(
+            Key={"queueId": "noi-tong-quat", "ticketNumber": 5})["Item"]
+        self.assertNotIn("notifiedAt", item)                # đã gỡ dấu
+        sent = []
+        self.cn.sns.publish = lambda **kw: sent.append(kw)
+        self.assertEqual(self.cn_call()[1]["notified"], ["NTQ-005"])   # gọi 3: gửi lại
+        self.assertEqual(self.cn_call()[1]["notified"], [])             # không trùng
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0]["MessageAttributes"]["ticketId"]["StringValue"], "noi-tong-quat-5")
+
+    def test_w3_call_next_survives_websocket_error(self):
+        """Lỗi WebSocket sau khi đã ghi DynamoDB không được làm API trả 500."""
+        _, b1 = self.take(); self.take()
+        def boom(*a, **kw):
+            raise RuntimeError("giả lập lỗi API Gateway Management")
+        self.cn.broadcast = boom
+        status, body = self.cn_call()
+        self.assertEqual(status, 200)
+        self.assertEqual(body["called"]["displayNumber"], "NTQ-001")
+        self.assertEqual(body["websocket"]["failed"], -1)
+        _, t = self.get_t("noi-tong-quat-1", b1["accessCode"])
+        self.assertEqual(t["status"], "CALLED")
+
+    def test_w3_concurrent_call_next_conflict(self):
+        """Hai nhân viên bấm cùng lúc: lần thứ 2 đọc trạng thái cũ -> transaction bị hủy -> 409."""
+        for _ in range(3):
+            self.take()
+        common = sys.modules["common"]
+        stale = common.get_queue("noi-tong-quat")          # trạng thái trước khi người 1 gọi
+        self.assertEqual(self.cn_call()[0], 200)            # người 1 gọi NTQ-001
+        real = common.get_queue
+        common.get_queue = lambda qid: stale                 # người 2 vẫn thấy currentNumber = 0
+        try:
+            status, body = self.cn_call()
+        finally:
+            common.get_queue = real
+        self.assertEqual(status, 409)
+        _, q = call(self.gq.handler, "/queues/{queueId}", {"queueId": "noi-tong-quat"})
+        self.assertEqual((q["currentNumber"], q["waitingCount"]), (1, 2))   # không gọi trùng/nhảy số
+
+    def test_w3_ticket_list_api(self):
+        for _ in range(5):
+            self.take()
+        self.cn_call()
+        lst = lambda qs=None, q="noi-tong-quat": call_qs(self.gq.handler, "/queues/{queueId}/tickets", {"queueId": q}, qs)
+        status, body = lst()
+        self.assertEqual(status, 200)
+        self.assertEqual([t["ticketNumber"] for t in body["tickets"]], [5, 4, 3, 2, 1])   # mới nhất trước
+        self.assertEqual(body["tickets"][-1]["status"], "CALLED")
+        self.assertEqual([t["ticketNumber"] for t in lst({"status": "WAITING", "limit": "2"})[1]["tickets"]], [5, 4])
+        self.assertEqual(lst({"status": "DONE"})[0], 400)
+        self.assertEqual(lst({"limit": "0"})[0], 400)
+        self.assertEqual(lst({"limit": "abc"})[0], 400)
+        self.assertEqual(lst({"limit": "999"})[0], 400)
+        self.assertEqual(lst(q="khong-ton-tai")[0], 404)
+        self.assertEqual(lst(q="SAI MA")[0], 400)
+
+    def test_w3_cors_headers_and_extra_invalid_input(self):
+        r = self.ct.handler(api_event("/queues/{queueId}/tickets", {"queueId": "nhi"}, {}), None)
+        self.assertIn("Authorization", r["headers"]["Access-Control-Allow-Headers"])
+        self.assertIn("PATCH", r["headers"]["Access-Control-Allow-Methods"])
+        self.assertEqual(r["headers"]["Access-Control-Allow-Origin"], "*")
+        # body là mảng / null / requestId sai định dạng / action sai kiểu
+        self.assertEqual(self.ct.handler({"pathParameters": {"queueId": "nhi"}, "body": "[1,2]"}, None)["statusCode"], 400)
+        self.assertEqual(self.take(requestId="x")[0], 400)
+        self.assertEqual(self.take(requestId="<script>alert(1)</script>")[0], 400)
+        self.assertEqual(self.cn_call({"action": 1})[0], 400)
+        self.assertEqual(self.cn_call({"action": ["skip"]})[0], 400)   # trước Week 3: 500
+        self.assertEqual(self.cn_call(queue="khong-ton-tai")[0], 404)
+        self.assertEqual(call(self.gt.handler, "/tickets/{ticketId}", {"ticketId": "nhi-1234567"})[0], 400)
+        self.assertEqual(call(self.gq.handler, "/queues/{queueId}/statistics", {"queueId": "khong-ton-tai"})[0], 404)
+
+    def test_w3_recall_finish_and_toggle_queue_open(self):
+        """Gọi lại (recall), Hoàn thành riêng (finish), Tạm dừng / mở lại nhận số (PATCH isOpen)."""
+        # Chưa gọi số nào -> recall và finish đều 409
+        self.assertEqual(self.cn_call({"action": "recall"})[0], 409)
+        self.assertEqual(self.cn_call({"action": "finish"})[0], 409)
+
+        _, b1 = self.take()                                 # NTQ-001
+        self.assertEqual(self.cn_call()[0], 200)            # gọi NTQ-001 (hết người chờ)
+
+        # Gọi lại NTQ-001 -> 200, giữ status CALLED
+        s, b = self.cn_call({"action": "recall"})
+        self.assertEqual((s, b["recalled"], b["called"]["displayNumber"]), (200, True, "NTQ-001"))
+        _, t = self.get_t("noi-tong-quat-1", b1["accessCode"])
+        self.assertEqual(t["status"], "CALLED")
+
+        # Hoàn thành riêng NTQ-001 (khi không còn người chờ) -> 200, status COMPLETED
+        s, b = self.cn_call({"action": "finish"})
+        self.assertEqual((s, b["finished"]["status"]), (200, "COMPLETED"))
+        _, t = self.get_t("noi-tong-quat-1", b1["accessCode"])
+        self.assertEqual(t["status"], "COMPLETED")
+        # Đã hoàn thành rồi -> recall/finish lại phải 409
+        self.assertEqual(self.cn_call({"action": "recall"})[0], 409)
+        self.assertEqual(self.cn_call({"action": "finish"})[0], 409)
+
+        # Tạm dừng nhận số (PATCH /queues/{queueId} {"isOpen": false}) -> lấy số bị 409
+        patch = lambda body, q="noi-tong-quat": self.cn.handler(
+            {"httpMethod": "PATCH", "resource": "/queues/{queueId}",
+             "pathParameters": {"queueId": q}, "body": json.dumps(body)}, None)
+        r = patch({"isOpen": False})
+        self.assertEqual((r["statusCode"], json.loads(r["body"])["isOpen"]), (200, False))
+        self.assertEqual(self.take()[0], 409)               # đang tạm dừng -> từ chối cấp số
+
+        # Mở lại -> lấy số thành công 201
+        r = patch({"isOpen": True})
+        self.assertEqual((r["statusCode"], json.loads(r["body"])["isOpen"]), (200, True))
+        self.assertEqual(self.take()[0], 201)
+
+        # Dữ liệu sai cho PATCH -> 400 / 404
+        self.assertEqual(patch({"isOpen": "no"})["statusCode"], 400)
+        self.assertEqual(patch({"isOpen": False}, q="khong-ton-tai")["statusCode"], 404)
+
+    def test_w3_sms_phone_validation_and_modes(self):
+        """Kiểm tra SĐT Việt Nam (+84 / 0), chế độ test (TEST_MODE_NOT_SENT) và chế độ live (SENT / FAILED)."""
+        from botocore.exceptions import ClientError
+
+        # 1. SĐT không hợp lệ -> 400
+        for bad in ("12345", "0123456789", "+12025550123", "abc", 912345678):
+            self.assertEqual(self.take(phoneNumber=bad)[0], 400)
+
+        # 2. Chuẩn hóa SĐT Việt Nam (0912 345 678 -> +84912345678), lưu DynamoDB với smsStatus=PENDING
+        for i in range(4):
+            self.take()                                     # NTQ-001..004
+        s, b = self.take(phoneNumber="0912 345 678")        # NTQ-005
+        self.assertEqual((s, b["phoneMasked"], b["smsStatus"]), (201, "+84912***678", "PENDING"))
+        item = boto3.resource("dynamodb").Table("pqs-Tickets").get_item(
+            Key={"queueId": "noi-tong-quat", "ticketNumber": 5})["Item"]
+        self.assertEqual(item["phoneNumber"], "+84912345678")
+
+        # 3. Chế độ test (mặc định trên Learner Lab): KHÔNG giả lập SENT -> ghi TEST_MODE_NOT_SENT + preview
+        self.cn.SMS_MODE = "test"
+        self.cn_call()                                      # gọi 1 -> số 5 còn 4 lượt (chưa kích hoạt)
+        s, b = self.cn_call()                               # gọi 2 -> số 5 còn 3 lượt -> kích hoạt
+        self.assertEqual(s, 200)
+        self.assertEqual(len(b["sms"]), 1)
+        self.assertEqual(b["sms"][0]["status"], "TEST_MODE_NOT_SENT")
+        self.assertIn("NTQ-005", b["sms"][0]["preview"])
+        self.assertIn("3 lượt nữa", b["sms"][0]["preview"])
+        # Gọi tiếp -> không gửi trùng SMS cho NTQ-005
+        self.assertEqual(self.cn_call()[1]["sms"], [])
+
+        # 4. Chế độ live thành công: gọi sns.publish(PhoneNumber=...) thật -> ghi SENT + MessageId
+        s, _ = self.take(phoneNumber="+84987654321")        # NTQ-006
+        self.assertEqual(s, 201)
+        sent_sms = []
+        self.cn.SMS_MODE = "live"
+        self.cn.sns.publish = lambda **kw: (sent_sms.append(kw) or {"MessageId": "msg-123"}) if "PhoneNumber" in kw else {"MessageId": "email-1"}
+        s, b = self.cn_call()                               # gọi 4 -> NTQ-006 còn 2 lượt
+        self.assertEqual((s, len(sent_sms)), (200, 1))
+        self.assertEqual(sent_sms[0]["PhoneNumber"], "+84987654321")
+        self.assertEqual(b["sms"][0]["status"], "SENT")
+        self.assertEqual(b["sms"][0]["messageId"], "msg-123")
+
+        # 5. Chế độ live bị AWS Learner Lab từ chối -> ghi FAILED + smsError, KHÔNG giả lập SENT, CallNext vẫn 200
+        s, b7 = self.take(phoneNumber="0381112222")         # NTQ-007
+        self.assertEqual(s, 201)
+        def deny_sms(**kw):
+            if "PhoneNumber" in kw:
+                raise ClientError({"Error": {"Code": "AuthorizationError", "Message": "sms-voice denied"}}, "Publish")
+            return {"MessageId": "email-2"}
+        self.cn.sns.publish = deny_sms
+        s, b = self.cn_call()                               # gọi 5 -> NTQ-007 còn 2 lượt
+        self.assertEqual(s, 200)
+        self.assertEqual(b["sms"][0]["status"], "FAILED")
+        self.assertIn("AuthorizationError", b["sms"][0]["error"])
+        _, t7 = self.get_t("noi-tong-quat-7", b7["accessCode"])
+        self.assertEqual(t7["smsStatus"], "FAILED")
+        self.assertIn("AuthorizationError", t7["smsError"])
+
+    def test_w3_email_sns_filter_policy(self):
+        """Nhập email trên Kiosk -> đăng ký SNS Subscription với FilterPolicy theo đúng ticketId."""
+        self.assertEqual(self.take(email="khong-phai-email")[0], 400)
+        subs = []
+        self.ct.sns.subscribe = lambda **kw: subs.append(kw) or {"SubscriptionArn": "pending confirmation"}
+        s, b = self.take(email="TestUser@Gmail.com")
+        self.assertEqual((s, b["emailMasked"], b["emailStatus"]), (201, "te***@gmail.com", "PENDING_CONFIRMATION"))
+        self.assertEqual(len(subs), 1)
+        self.assertEqual(subs[0]["Protocol"], "email")
+        self.assertEqual(subs[0]["Endpoint"], "testuser@gmail.com")
+        self.assertEqual(json.loads(subs[0]["Attributes"]["FilterPolicy"]), {"ticketId": ["noi-tong-quat-1"]})
+
+        # Nếu sns.subscribe lỗi -> phiếu vẫn cấp 201, emailStatus = SUBSCRIBE_FAILED
+        def fail_sub(**kw):
+            raise RuntimeError("SNS subscribe denied")
+        self.ct.sns.subscribe = fail_sub
+        s2, b2 = self.take(email="user2@example.com")
+        self.assertEqual((s2, b2["emailStatus"]), (201, "SUBSCRIBE_FAILED"))
+
+    def test_w3_staff_authorizer_and_ticket_access_code(self):
+        """Đăng nhập nhân viên, API Gateway Lambda Authorizer và mã xác minh tra cứu phiếu."""
+        # 1. Đăng nhập sai / thiếu -> 401 / 400
+        self.assertEqual(call(self.sa.handler, "/staff/login", None, {"username": "staff"})[0], 400)
+        self.assertEqual(call(self.sa.handler, "/staff/login", None, {"username": "staff", "password": "sai"})[0], 401)
+
+        # 2. Đăng nhập đúng -> 200 + Bearer token
+        s, b = call(self.sa.handler, "/staff/login", None, {"username": "staff", "password": "TestPass123!"})
+        self.assertEqual((s, b["tokenType"], b["role"]), (200, "Bearer", "staff"))
+        token = b["token"]
+
+        # 3. Lambda Authorizer: token hợp lệ -> Allow; thiếu/sai/hết hạn -> Deny
+        arn = "arn:aws:execute-api:us-east-1:040942503357:414ygqbd1a/prod/POST/queues/noi-tong-quat/call-next"
+        ok = self.sa.handler({"type": "TOKEN", "authorizationToken": f"Bearer {token}", "methodArn": arn}, None)
+        self.assertEqual(ok["policyDocument"]["Statement"][0]["Effect"], "Allow")
+        self.assertEqual(ok["principalId"], "staff")
+
+        for bad_tok in ("", "Bearer invalid.token", f"Bearer {token}tampered"):
+            denied = self.sa.handler({"type": "TOKEN", "authorizationToken": bad_tok, "methodArn": arn}, None)
+            self.assertEqual(denied["policyDocument"]["Statement"][0]["Effect"], "Deny")
+
+        expired, _ = self.sa.issue_token("staff", ttl=-10)
+        denied_exp = self.sa.handler({"type": "TOKEN", "authorizationToken": f"Bearer {expired}", "methodArn": arn}, None)
+        self.assertEqual(denied_exp["policyDocument"]["Statement"][0]["Effect"], "Deny")
+
+        # 4. Mã xác minh tra cứu phiếu (accessCode): thiếu/sai -> 403, đúng -> 200
+        _, created = self.take()
+        tid, code = created["ticketId"], created["accessCode"]
+        self.assertEqual(len(code), 6)
+        self.assertEqual(self.get_t(tid)[0], 403)
+        self.assertEqual(self.get_t(tid, "WRONG1")[0], 403)
+        self.assertEqual(self.get_t(tid, code.lower())[0], 200)
+
+        # 5. Phiếu cũ Week 2 (không có accessCode) vẫn tra cứu được bình thường (200)
+        boto3.resource("dynamodb").Table("pqs-Tickets").update_item(
+            Key={"queueId": "noi-tong-quat", "ticketNumber": 1},
+            UpdateExpression="REMOVE accessCode",
+        )
+        self.assertEqual(self.get_t(tid)[0], 200)
+
+
+def call_qs(fn, resource, path_params, qs):
+    ev = api_event(resource, path_params)
+    ev["queryStringParameters"] = qs
+    r = fn(ev, None)
+    return r["statusCode"], json.loads(r["body"])
 
 
 if __name__ == "__main__":

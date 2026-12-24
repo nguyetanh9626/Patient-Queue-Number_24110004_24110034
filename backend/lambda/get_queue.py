@@ -117,6 +117,7 @@ def list_tickets(queue, status=None, limit=TICKET_LIST_DEFAULT):
 
 
 def handler(event, context):
+    common.set_request_id(context)
     resource = event.get("resource", "")
     if resource == "/queues":
         return common.response(200, {"queues": list_queues()})

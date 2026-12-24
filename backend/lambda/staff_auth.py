@@ -133,6 +133,7 @@ def authorizer_handler(event, context):
 
 def handler(event, context):
     """Điểm vào dùng chung: phân biệt event của Authorizer (có authorizationToken/methodArn) và POST /staff/login."""
+    common.set_request_id(context)
     if "authorizationToken" in event or (event.get("type") == "TOKEN" and "methodArn" in event):
         return authorizer_handler(event, context)
     return login_handler(event, context)

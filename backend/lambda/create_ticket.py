@@ -68,6 +68,7 @@ def _result(queue, ticket, duplicate=False):
 
 
 def handler(event, context):
+    common.set_request_id(context)
     queue_id = common.path_param(event, "queueId")
     if not queue_id or not common.QUEUE_ID_RE.match(queue_id):
         return common.error(400, "queueId không hợp lệ")
@@ -201,7 +202,9 @@ def handler(event, context):
             except ClientError:
                 pass
 
+    res = _result(queue, ticket)
     common.log("INFO", "TICKET_CREATED", queueId=queue_id, displayNumber=ticket["displayNumber"], notify=notify)
     common.metric("TicketsIssued")
-    return common.response(201, _result(queue, ticket))
+    common.metric("WaitingCount", res["peopleAhead"] + 1)
+    return common.response(201, res)
 

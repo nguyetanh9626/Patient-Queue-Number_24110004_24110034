@@ -10,6 +10,7 @@ import common
 
 
 def handler(event, context):
+    common.set_request_id(context)
     tid = common.path_param(event, "ticketId") or ""
     m = common.TICKET_ID_RE.match(tid)
     if not m:
