@@ -31,7 +31,7 @@ Serverless, không có máy chủ chạy liên tục:
 | API Gateway WebSocket API `pqs-ws-api` | Đẩy số mới tới màn hình gọi số |
 | AWS Lambda (Python 3.12, role **LabRole**) | 6 function xử lý nghiệp vụ |
 | Amazon DynamoDB (On-Demand) | `pqs-Queues`, `pqs-Tickets`, `pqs-Connections` |
-| Amazon SNS `pqs-notify` | Email thông báo sắp đến lượt |
+| Amazon SNS `pqs-notify` + SNS SMS | Thông báo sắp đến lượt (Email Topic + tích hợp SMS SĐT Việt Nam `+84` với chế độ `live`/`test` do Learner Lab chặn `PinpointSmsVoiceV2`) |
 | AWS CloudFormation | Dựng toàn bộ tài nguyên Week 2 từ `backend/template.yaml` |
 
 Sơ đồ v1 (Week 1): ![Sơ đồ kiến trúc v1](architecture/PatientQueue_Architecture.png)
@@ -143,8 +143,10 @@ Trang nhân viên **chưa có xác thực**, nên `deploy.sh` không đưa thư 
 - Lambda chạy bằng **LabRole**; không tạo IAM user/group/role.
 - Bucket S3 giữ **Block Public Access** đủ 4 mục và SSE-S3, không có bucket policy công khai.
 - Không có access key, mật khẩu, email trong code. `frontend/config.js` chỉ chứa URL API (công khai), được `.gitignore`.
-- Phiếu không lưu tên, số điện thoại, email, thông tin sức khỏe. Thông báo SNS chỉ có số thứ tự và tên phòng khám.
-- **Chưa làm (Week 3):** API `call-next` chưa có đăng nhập/API key – ai biết URL cũng gọi số được.
+- Phiếu không lưu tên, email hay thông tin sức khỏe. Khi người bệnh tùy chọn nhập số điện thoại nhận SMS (`0...`/`+84...`), backend chuẩn hóa sang E.164 (`+84...`), lưu trong `pqs-Tickets` và chỉ trả/ghi log dạng đã che (`+84912***678`).
+- **Bảo vệ API nhân viên (Week 3):** Các route nhân viên (`POST /queues/{id}/call-next`, `PATCH /queues/{id}`, `GET /queues/{id}/statistics`, `GET /queues/{id}/tickets`) được bảo vệ bằng **API Gateway Lambda Token Authorizer (`pqs-StaffAuthorizer`, `POST /staff/login` → `Authorization: Bearer <token>`)**. Trang chủ `index.html` chỉ hiển thị khu vực lấy số và màn hình gọi số.
+- **Mã xác minh tra cứu phiếu (Week 3):** Phiếu mới sinh kèm `accessCode` 6 ký tự; `GET /tickets/{id}?code=...` kiểm tra khớp mã (phiếu cũ Week 2 vẫn tương thích).
+- **Giới hạn SNS SMS trên Learner Lab:** Tài khoản `040942503357` bị AWS chặn quyền `PinpointSmsVoiceV2` (`sms-voice:DescribeAccountAttributes`, `sms-voice:DescribeSpendLimits` → `AuthorizationError`). Mặc định `SMS_MODE=test` ghi `TEST_MODE_NOT_SENT` (không giả lập gửi thành công); đặt `SMS_MODE=live` để gọi `sns.publish(PhoneNumber=...)` thật trên tài khoản AWS hỗ trợ SMS.
 
 ## 9. Dọn dẹp
 

@@ -1,10 +1,13 @@
-# API Contract – Patient Queue System (chốt cuối Week 2)
+# API Contract – Patient Queue System (cập nhật Week 3)
 
-Tài liệu này ghi lại **hợp đồng hiện tại** giữa frontend và backend AWS đang chạy (stack `pqs-week2`, us-east-1). Nội dung lấy trực tiếp từ code đã deploy (`backend/lambda/*.py`, `backend/template.yaml`). Code này đã được so khớp với gói đã upload lên CloudShell ngày 16/12/2026.
+Tài liệu này ghi lại **hợp đồng API** giữa frontend và backend AWS (stack `pqs-week2`, `us-east-1`). Nội dung khớp với mã nguồn hiện tại trong `backend/lambda/*.py` và `backend/template.yaml`.
 
-Mục đích: khi thiết kế lại giao diện Week 2 và làm tiếp Week 3 (bảo mật, CloudWatch, IaC), **không đổi** các điểm dưới đây. Muốn thay đổi thì phải sửa tài liệu này trước và ghi lý do.
-
-> Lần thiết kế lại giao diện (Week 2) **không sửa** Lambda, API Gateway, DynamoDB hay IAM. Chỉ thay file trong `frontend/`.
+> **Cập nhật Week 3 (thống nhất phương án bảo mật):**
+> - Thêm endpoint đăng nhập `POST /staff/login` và **API Gateway Lambda Token Authorizer (`pqs-StaffAuthorizer`)** bảo vệ 4 route nhân viên (`POST /queues/{queueId}/call-next`, `PATCH /queues/{queueId}`, `GET /queues/{queueId}/statistics`, `GET /queues/{queueId}/tickets`) bằng header `Authorization: Bearer <token>`. Đã gỡ bỏ `API Key` để không chồng chéo 2 cơ chế bảo mật.
+> - Thêm route `GET /queues/{queueId}/tickets?status=&limit=` (tải danh sách phiếu 1 request), `PATCH /queues/{queueId}` (`isOpen`), thao tác `recall` và `finish` trong `call-next`.
+> - Thêm mã xác minh 6 ký tự `accessCode` khi tạo phiếu (`GET /tickets/{ticketId}?code=...`, tương thích ngược với phiếu cũ Week 2).
+> - Thu hẹp CORS qua tham số `AllowedOrigin`; bổ sung `Authorization` vào `Access-Control-Allow-Headers` và `PATCH` vào `Access-Control-Allow-Methods`.
+> - Bổ sung đăng ký Email riêng theo phiếu bằng **SNS Filter Policy** (`MessageAttributes.ticketId`) và tích hợp SNS SMS (`SMS_MODE=test|live`).
 
 ## 1. Địa chỉ
 
@@ -24,11 +27,11 @@ window.PQS_CONFIG = { API_URL: "<RestApiUrl>", WS_URL: "<WebSocketUrl>" };
 ## 2. Quy ước chung của REST API
 
 - Body request và response đều là JSON UTF-8.
-- Mọi response (kể cả lỗi) có header CORS: `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: Content-Type`, `Access-Control-Allow-Methods: GET,POST,OPTIONS`.
-- Lỗi luôn có dạng `{"error": "<thông báo tiếng Việt>"}`.
-- Chỉ 2 route POST có `OPTIONS` (preflight). Route GET **không có** OPTIONS. Vì vậy request GET **không được** gửi header `Content-Type`; nếu gửi, trình duyệt sẽ gửi preflight và nhận 403 (lỗi đã gặp ngày 16/12). `assets/api.js` chỉ gửi `Content-Type` khi có body.
-- Throttling của stage `prod`: rate 20, burst 10.
-- Hiện **chưa có xác thực**: mọi route đều mở. Xem mục 7.
+- Mọi response (kể cả lỗi 4xx/5xx từ API Gateway) có header CORS: `Access-Control-Allow-Origin: <AllowedOrigin>` (mặc định `*`, có thể đặt `http://localhost:8080`), `Access-Control-Allow-Headers: Content-Type,Authorization`, `Access-Control-Allow-Methods: GET,POST,PATCH,OPTIONS`.
+- Lỗi luôn có dạng `{"error": "<thông báo tiếng Việt>"}` (hoặc `401 Unauthorized` / `403 Explicit Deny` do API Gateway Lambda Authorizer chặn trước khi gọi Lambda).
+- Các route có `OPTIONS` (preflight): `/staff/login`, `/queues/{queueId}`, `/queues/{queueId}/tickets`, `/queues/{queueId}/call-next`, `/queues/{queueId}/statistics`.
+- Throttling của stage `prod`: rate 20, burst 10 (bảo vệ giới hạn 10 Lambda đồng thời của Learner Lab).
+- **Xác thực & Phân quyền (Week 3):** 4 route nhân viên yêu cầu header `Authorization: Bearer <token>` (lấy từ `POST /staff/login`, xác minh bởi `pqs-StaffAuthorizer`). Các route người bệnh (`GET /queues`, `GET /queues/{id}`, `POST /queues/{id}/tickets`, `GET /tickets/{id}?code=...`) không cần tài khoản nhân viên.
 - `queueId`: `^[a-z0-9-]{2,40}$`. `ticketId` = `<queueId>-<ticketNumber>`, ví dụ `noi-tong-quat-9`.
 - Giờ dạng ISO UTC `YYYY-MM-DDTHH:MM:SSZ`.
 
@@ -38,10 +41,13 @@ window.PQS_CONFIG = { API_URL: "<RestApiUrl>", WS_URL: "<WebSocketUrl>" };
 |---|---|---|---|
 | 1 | `GET /queues` | `pqs-GetQueue` | Kiosk, dashboard nhân viên |
 | 2 | `GET /queues/{queueId}` | `pqs-GetQueue` | Kiosk (số người chờ), dashboard, màn hình gọi số |
-| 3 | `GET /queues/{queueId}/statistics` | `pqs-GetQueue` | Dashboard nhân viên |
+| 3 | `GET /queues/{queueId}/statistics` *(cần `Bearer token`)* | `pqs-GetQueue` | Dashboard nhân viên |
 | 4 | `POST /queues/{queueId}/tickets` | `pqs-CreateTicket` | Kiosk |
-| 5 | `POST /queues/{queueId}/call-next` | `pqs-CallNext` | Dashboard nhân viên |
-| 6 | `GET /tickets/{ticketId}` | `pqs-GetTicket` | Trang phiếu của người bệnh |
+| 5 | `POST /queues/{queueId}/call-next` *(cần `Bearer token`)* | `pqs-CallNext` | Dashboard nhân viên (`complete`, `skip`, `recall`, `finish`) |
+| 6 | `GET /tickets/{ticketId}?code=<accessCode>` | `pqs-GetTicket` | Trang phiếu của người bệnh |
+| 7 | `GET /queues/{queueId}/tickets?status=&limit=` *(cần `Bearer token`, Week 3)* | `pqs-GetQueue` | Dashboard nhân viên (bảng phiếu) |
+| 8 | `PATCH /queues/{queueId}` *(cần `Bearer token`, Week 3)* | `pqs-CallNext` | Dashboard nhân viên (tạm dừng / mở lại `isOpen`) |
+| 9 | `POST /staff/login` *(công khai, Week 3)* | `pqs-StaffAuthorizer` | Form đăng nhập nhân viên |
 
 ### 3.1 `GET /queues` → 200
 
@@ -71,10 +77,11 @@ window.PQS_CONFIG = { API_URL: "<RestApiUrl>", WS_URL: "<WebSocketUrl>" };
 
 ### 3.4 `POST /queues/{queueId}/tickets`
 
-Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-]>", "notify": true|false}`
+Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-]>", "notify": true|false, "phoneNumber": "<SĐT Việt Nam 0xxxxxxxxx hoặc +84xxxxxxxxx>"}`
 
 - 201: cấp số mới. 200: `requestId` đã dùng, trả lại phiếu cũ (`duplicate: true`).
-- Lỗi: 400 (dữ liệu sai), 404, 409 (phòng khám tạm ngừng `isOpen=false`), 500.
+- Lỗi: 400 (dữ liệu sai hoặc `phoneNumber` không đúng định dạng Việt Nam), 404, 409 (phòng khám tạm ngừng `isOpen=false`), 500.
+- Nếu có `phoneNumber`: chuẩn hóa sang E.164 (`+84...`), lưu trong `pqs-Tickets` với `smsStatus: "PENDING"`, response trả `phoneMasked` (`+84912***678`). Khi còn ≤ 3 lượt, `pqs-CallNext` xử lý theo `SMS_MODE` (`live` gọi `sns.publish(PhoneNumber=...)` → `SENT` hoặc `FAILED`; `test` ghi `TEST_MODE_NOT_SENT` + `smsPreview`, không giả lập thành công).
 
 ```json
 {"ticketId": "noi-tong-quat-9", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát",
@@ -85,14 +92,14 @@ Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-
 
 ### 3.5 `POST /queues/{queueId}/call-next`
 
-Request: `{"action": "complete" | "skip"}` (mặc định `complete`)
+Request: `{"action": "complete" | "skip" | "recall" | "finish"}` (mặc định `complete`)
 
 | action | Phiếu đang gọi (nếu đang `CALLED`) | Phiếu kế tiếp |
 |---|---|---|
 | `complete` | → `COMPLETED` | `WAITING` → `CALLED` |
 | `skip` | → `SKIPPED` (vắng mặt) | `WAITING` → `CALLED` |
-
-Cả 2 action đều **gọi số kế tiếp**. Backend chưa có thao tác chỉ hoàn thành mà không gọi số mới, và chưa có thao tác gọi lại số đang gọi (xem mục 7).
+| `recall` *(Week 3)* | Giữ `CALLED`, cập nhật `lastCalledAt`, phát WebSocket `recall: true` | Không đổi |
+| `finish` *(Week 3)* | → `COMPLETED`, lưu `finishedAt`, phát WebSocket | Không gọi số mới |
 
 - 200:
 ```json
