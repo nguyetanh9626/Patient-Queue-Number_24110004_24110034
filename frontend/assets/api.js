@@ -2,36 +2,76 @@
 // Địa chỉ API đọc từ config.js (deploy.sh tự tạo sau khi triển khai, không chứa bí mật).
 const CFG = window.PQS_CONFIG || {};
 
+// Token đăng nhập nhân viên (Authorization: Bearer <token>): chỉ lưu tạm trong sessionStorage
+// của tab hiện tại, KHÔNG ghi vào config.js hay mã nguồn. Đóng tab hoặc bấm "Đăng xuất" là xóa.
+const STAFF_TOKEN_STORAGE = "pqs-staff-token";
+const STAFF_USER_STORAGE = "pqs-staff-user";
+function getStaffToken() { try { return sessionStorage.getItem(STAFF_TOKEN_STORAGE) || ""; } catch { return ""; } }
+function getStaffUser() { try { return sessionStorage.getItem(STAFF_USER_STORAGE) || ""; } catch { return ""; } }
+function setStaffSession(token, username) {
+  try {
+    if (token) {
+      sessionStorage.setItem(STAFF_TOKEN_STORAGE, token);
+      sessionStorage.setItem(STAFF_USER_STORAGE, username || "staff");
+    } else {
+      sessionStorage.removeItem(STAFF_TOKEN_STORAGE);
+      sessionStorage.removeItem(STAFF_USER_STORAGE);
+    }
+  } catch { /* ignore */ }
+}
+
 async function api(path, options = {}) {
   if (!CFG.API_URL) throw new Error("Chưa cấu hình API_URL trong config.js");
-  const res = await fetch(CFG.API_URL + path, {
-    ...options,
-    // Chỉ gửi Content-Type khi có body (POST). GET không có header này là "simple request",
-    // trình duyệt không gửi preflight OPTIONS (route GET không có OPTIONS -> 403, lỗi 16/12/2026).
-    headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
-  });
+  const { staff, headers: extraHeaders, ...fetchOpts } = options;
+  const headers = {
+    // Chỉ gửi Content-Type khi có body (POST/PATCH). GET công khai không gửi header này -> tránh preflight.
+    ...(fetchOpts.body ? { "Content-Type": "application/json" } : {}),
+    ...(staff && getStaffToken() ? { Authorization: `Bearer ${getStaffToken()}` } : {}),
+    ...(extraHeaders || {}),
+  };
+  const res = await fetch(CFG.API_URL + path, { ...fetchOpts, headers });
   let data = {};
   try { data = await res.json(); } catch { /* body rỗng */ }
-  if (!res.ok) throw new Error(data.error || data.message || `Lỗi ${res.status}`);
+  if (!res.ok) {
+    let msg = data.error || data.message || `Lỗi ${res.status}`;
+    if ((res.status === 401 || res.status === 403) && staff) msg = "Chưa đăng nhập hoặc phiên nhân viên đã hết hạn (HTTP " + res.status + ")";
+    else if (res.status === 429) msg = "Hệ thống đang bận, vui lòng thử lại sau vài giây (HTTP 429)";
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
-// Kết nối WebSocket của một phòng khám, tự nối lại khi bị ngắt
+// Kết nối WebSocket của một phòng khám, tự nối lại theo backoff 3s -> 6s -> 12s -> 30s
 // (API Gateway đóng kết nối sau 10 phút không hoạt động hoặc tối đa 2 giờ).
 function connectQueue(queueId, { onMessage, onStatus }) {
-  let ws, stopped = false;
+  let ws = null, timer = null, stopped = false, delay = 3000;
   const open = () => {
+    if (stopped) return;
     if (!CFG.WS_URL) { onStatus(false, "Chưa cấu hình WS_URL"); return; }
-    ws = new WebSocket(`${CFG.WS_URL}?queueId=${encodeURIComponent(queueId)}`);
-    ws.onopen = () => onStatus(true, "Đã kết nối thời gian thực");
+    try {
+      ws = new WebSocket(`${CFG.WS_URL}?queueId=${encodeURIComponent(queueId)}`);
+    } catch {
+      onStatus(false, "Không mở được WebSocket");
+      return;
+    }
+    ws.onopen = () => { delay = 3000; onStatus(true, "Đã kết nối thời gian thực"); };
     ws.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+    ws.onerror = () => { /* onclose sẽ chạy tiếp và hẹn kết nối lại */ };
     ws.onclose = () => {
-      onStatus(false, "Mất kết nối, đang kết nối lại…");
-      if (!stopped) setTimeout(open, 3000);
+      if (stopped) return;
+      onStatus(false, `Mất kết nối, thử lại sau ${Math.round(delay / 1000)} giây…`);
+      timer = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 30000);
     };
   };
   open();
-  return () => { stopped = true; ws && ws.close(); };
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) ws.close();
+  };
 }
 
 function startClock(el) {

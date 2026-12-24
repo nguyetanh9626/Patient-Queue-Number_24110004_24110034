@@ -17,7 +17,6 @@
       <a href="#queue" data-nav="queue"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#list"/></svg>Quản lý hàng đợi</a>
       <a href="#clinics" data-nav="clinics"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Quản lý phòng khám</a>
       <a href="#stats" data-nav="stats"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#chart"/></svg>Thống kê lượt khám</a>
-      <span title="Chưa có API quản lý ca trực – thuộc Week 3"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#clock"/></svg>Cài đặt ca trực<small>Week 3</small></span>
     </nav>
     <div class="foot">Dữ liệu thật từ API Gateway → Lambda → DynamoDB.<br><a href="../display/index.html" target="_blank" rel="noopener">Mở màn hình gọi số</a></div>
   </aside>
@@ -26,15 +25,33 @@
     <header class="topbar">
       <h1 id="title">Tổng quan</h1>
       <span class="spacer"></span>
-      <span class="meta" id="updated">Đang tải…</span>
+      <span class="meta" id="updated">Chưa đăng nhập</span>
       <span class="conn meta" id="conn" hidden></span>
-      <button class="btn ghost small" id="reload" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#refresh"/></svg>Tải lại</button>
+      <span class="meta" id="staffUser" hidden></span>
+      <button class="btn ghost small" id="reload" type="button" hidden><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#refresh"/></svg>Tải lại</button>
+      <button class="btn outline small" id="logoutBtn" type="button" hidden>Đăng xuất</button>
       <span class="meta clock" id="clock"></span>
     </header>
 
     <main>
-      <p class="notice warn"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg>
-        <span>Trang này <b>chưa có xác thực</b>: API quản lý chưa được bảo vệ, ai có đường dẫn đều thao tác được. Chỉ dùng trên máy nội bộ để thử nghiệm; không đưa trang này lên S3. Đăng nhập và phân quyền thật thuộc phần bảo mật Week 3.</span></p>
+      <section class="card" id="loginPanel" style="max-width:460px;margin:2rem auto;padding:1.5rem">
+        <h2 style="margin-top:0"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg>Đăng nhập nhân viên y tế</h2>
+        <p class="muted" style="margin-bottom:1rem">Các thao tác gọi số, bỏ lượt, tạm dừng phòng khám và thống kê được bảo vệ bởi <b>API Gateway Lambda Authorizer</b>. Vui lòng đăng nhập để tiếp tục.</p>
+        <form id="loginForm" autocomplete="off">
+          <div class="field">
+            <label for="loginUser">Tên đăng nhập</label>
+            <input id="loginUser" type="text" required placeholder="staff" autocomplete="username">
+          </div>
+          <div class="field" style="margin-top:0.75rem">
+            <label for="loginPass">Mật khẩu</label>
+            <input id="loginPass" type="password" required placeholder="Nhập mật khẩu nhân viên" autocomplete="current-password">
+          </div>
+          <div id="loginMsg" class="notice" style="margin-top:0.75rem" role="alert"></div>
+          <div style="margin-top:1rem">
+            <button class="btn primary" id="loginSubmit" type="submit" style="width:100%">Đăng nhập</button>
+          </div>
+        </form>
+      </section>
 
       <div id="state"></div>
 
@@ -68,12 +85,11 @@
             <div class="actions">
               <button class="btn primary" id="b-next" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#megaphone"/></svg><span>Gọi số tiếp theo</span></button>
               <button class="btn navy outline" id="b-skip" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#skip"/></svg>Bỏ qua lượt</button>
-              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#repeat"/></svg>Gọi lại</button>
-              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#check"/></svg>Hoàn thành riêng</button>
-              <button class="btn locked" type="button" disabled title="Chưa có API"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#pause"/></svg>Tạm dừng / mở lại</button>
+              <button class="btn outline" id="b-recall" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#repeat"/></svg><span>Gọi lại</span></button>
+              <button class="btn outline" id="b-finish" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#check"/></svg><span>Hoàn thành riêng</span></button>
+              <button class="btn outline" id="b-toggle" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#pause"/></svg><span>Tạm dừng nhận số</span></button>
             </div>
-            <p class="todo-note"><b>Gọi số tiếp theo</b>: ghi số đang phục vụ là <i>Hoàn thành</i> rồi gọi số kế. <b>Bỏ qua lượt</b>: ghi số đang phục vụ là <i>vắng mặt</i> rồi gọi số kế. Hai thao tác này có khóa chống gọi trùng ở backend.<br>
-              <svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg> <b>Gọi lại</b>, <b>Hoàn thành riêng</b>, <b>Tạm dừng / mở lại</b>: backend chưa có API, chưa hoạt động (xem <code>docs/API_Contract.md</code> mục 7).</p>
+            <p class="todo-note"><b>Gọi số tiếp theo</b>: ghi số đang phục vụ là <i>Hoàn thành</i> rồi gọi số kế. <b>Bỏ qua lượt</b>: ghi số đang phục vụ là <i>vắng mặt</i> rồi gọi số kế. <b>Gọi lại</b>: phát lại thông báo lên màn hình TV. <b>Hoàn thành riêng</b>: kết thúc lượt hiện tại mà không gọi số mới. <b>Tạm dừng / mở lại</b>: khóa hoặc mở nhận số mới trên Kiosk (vẫn gọi được người đã lấy số).</p>
             <div class="notice" id="msg" role="status" aria-live="polite"></div>
           </div>
           <div class="card">
@@ -96,7 +112,7 @@
         <div class="card">
           <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Phòng khám<span class="right">dữ liệu bảng pqs-Queues</span></h2>
           <div class="scroll" style="max-height:none"><table class="tbl" id="cl-table"></table></div>
-          <p class="todo-note"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#lock"/></svg> Thêm/sửa phòng khám, đổi thời gian khám trung bình, tạm dừng/mở lại nhận số: chưa có API (Week 3). Thuộc tính <code>isOpen</code> đã có trong DynamoDB và API lấy số đã kiểm tra nó (trả 409 khi tạm dừng).</p>
+          <p class="todo-note">Bấm <b>Tạm dừng</b> / <b>Mở lại</b> để khóa hoặc mở tiếp nhận số mới cho từng phòng khám (<code>PATCH /queues/{id}</code>, có bảo vệ <code>x-api-key</code>). Người đã lấy số vẫn tiếp tục được gọi theo thứ tự.</p>
         </div>
       </section>
 
@@ -116,7 +132,7 @@
   </div>
 
   <script src="../config.js"></script>
-  <script src="../assets/api.js?v=5"></script>
-  <script src="../assets/staff-dashboard.js?v=6"></script>
+  <script src="../assets/api.js?v=7"></script>
+  <script src="../assets/staff-dashboard.js?v=9"></script>
 </body>
 </html>

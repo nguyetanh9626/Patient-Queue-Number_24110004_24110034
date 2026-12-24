@@ -1,12 +1,13 @@
-// Dashboard nhân viên y tế. Chỉ dùng API đã có (docs/API_Contract.md):
-//   GET /queues, GET /queues/{id}, GET /queues/{id}/statistics, GET /tickets/{id},
-//   POST /queues/{id}/call-next {action: "complete" | "skip"}  + WebSocket QUEUE_UPDATE.
+// Dashboard nhân viên y tế (Week 3):
+//   GET /queues, GET /queues/{id} (công khai)
+//   GET /queues/{id}/statistics, GET /queues/{id}/tickets, POST /queues/{id}/call-next (cần x-api-key)
+//   + WebSocket QUEUE_UPDATE.
 // Mọi trạng thái hiển thị đều đọc lại từ backend sau mỗi thao tác; không tự đổi trạng thái trên giao diện.
 startClock($("clock"));
 
 const VIEWS = { overview: "Tổng quan", queue: "Quản lý hàng đợi", clinics: "Quản lý phòng khám", stats: "Thống kê lượt khám" };
 const POLL_MS = 15000;       // lấy số mới không phát WebSocket -> tải lại định kỳ
-const TICKET_WINDOW = 40;    // số phiếu gần nhất đọc cho bảng phiếu (shortcut: chưa có API danh sách phiếu, Week 3 thay bằng GET /queues/{id}/tickets)
+const TICKET_WINDOW = 50;    // Week 3: đọc 1 lần bằng GET /queues/{id}/tickets?limit=50 (trước đây gọi 40 request)
 const SHIFTS = [["Sáng (07–12)", 7, 12], ["Chiều (12–17)", 12, 17]];
 
 let queues = [], sums = {}, stats = {}, tickets = {}, view = "overview", queueId = null;
@@ -52,12 +53,40 @@ function avgWait(list) {
   return { ms: done.reduce((s, t) => s + (new Date(t.calledAt) - new Date(t.createdAt)), 0) / done.length, n: done.length };
 }
 
-// ---------- tải dữ liệu ----------
+// ---------- tải dữ liệu & phiên đăng nhập ----------
+function updateAuthUI() {
+  const authed = Boolean(getStaffToken());
+  $("loginPanel").hidden = authed;
+  $("logoutBtn").hidden = !authed;
+  $("reload").hidden = !authed;
+  $("staffUser").hidden = !authed;
+  if (authed) $("staffUser").textContent = `Nhân viên: ${getStaffUser()}`;
+  else $("updated").textContent = "Chưa đăng nhập";
+}
+
+function requireLogin(reasonText) {
+  setStaffSession("", "");
+  if (stopWs) { stopWs(); stopWs = null; }
+  tickets = {}; sums = {}; stats = {}; loaded = false;
+  for (const s of document.querySelectorAll("[data-view]")) s.hidden = true;
+  $("conn").hidden = true;
+  $("state").replaceChildren();
+  updateAuthUI();
+  if (reasonText) {
+    $("loginMsg").className = "notice err";
+    $("loginMsg").replaceChildren(icon("alert"), el("span", {}, reasonText));
+  }
+  $("loginUser").focus();
+}
+
 async function loadQueues() {
   ({ queues } = await api("/queues"));
   await Promise.all(queues.map(async (q) => {
     const prev = sums[q.queueId];
-    const [s, st] = await Promise.all([api(`/queues/${q.queueId}`), api(`/queues/${q.queueId}/statistics`)]);
+    const [s, st] = await Promise.all([
+      api(`/queues/${q.queueId}`),
+      api(`/queues/${q.queueId}/statistics`, { staff: true }),
+    ]);
     sums[q.queueId] = s; stats[q.queueId] = st;
     if (prev && s.lastIssued > prev.lastIssued) {
       const n = s.lastIssued - prev.lastIssued;
@@ -69,11 +98,9 @@ async function loadQueues() {
 }
 
 async function loadTickets(id) {
-  const s = sums[id];
-  const from = Math.max(1, s.lastIssued - TICKET_WINDOW + 1);
-  const nums = Array.from({ length: Math.max(0, s.lastIssued - from + 1) }, (_, i) => s.lastIssued - i);
-  const list = await mapLimit(nums, 4, (n) => api(`/tickets/${id}-${n}`).catch(() => null));
-  tickets[id] = list.filter(Boolean);
+  // Week 3: dùng 1 request GET /queues/{id}/tickets thay cho 40 request GET /tickets/{id}
+  const data = await api(`/queues/${id}/tickets?limit=${TICKET_WINDOW}`, { staff: true });
+  tickets[id] = data.tickets || [];
 }
 
 // Chỉ chạy một lần tải tại một thời điểm (WebSocket + sau thao tác + poll có thể trùng nhau) -> tránh thông báo lặp
@@ -85,6 +112,10 @@ function refresh(reason) {
 }
 
 async function doRefresh(reason) {
+  if (!getStaffToken()) {
+    updateAuthUI();
+    return;
+  }
   try {
     await loadQueues();
     if (view === "queue" && queueId && !tickets[queueId]) await loadTickets(queueId);
@@ -94,6 +125,10 @@ async function doRefresh(reason) {
     render();
     $("updated").textContent = "Dữ liệu cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
   } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      requireLogin("Phiên đăng nhập nhân viên đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.");
+      return;
+    }
     if (!loaded) $("state").replaceChildren(stateBox("err", "Không tải được dữ liệu: " + e.message, () => refresh()));
     else { $("updated").textContent = "Lỗi tải lại: " + e.message; if (reason !== "poll") feed("Lỗi tải dữ liệu: " + e.message, "err"); }
   }
@@ -101,7 +136,7 @@ async function doRefresh(reason) {
 
 // ---------- hiển thị ----------
 function render() {
-  for (const s of document.querySelectorAll("[data-view]")) s.hidden = s.dataset.view !== view;
+  for (const s of document.querySelectorAll("[data-view]")) s.hidden = !loaded || s.dataset.view !== view;
   for (const a of document.querySelectorAll("[data-nav]")) a.dataset.nav === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   $("title").textContent = VIEWS[view];
   if (!loaded || (view === "queue" && !sums[queueId])) return;   // chưa chọn phòng khám
@@ -152,6 +187,11 @@ function renderQueue() {
   $("b-next").disabled = busy || s.waitingCount === 0;   // tạm dừng chỉ chặn lấy số mới, vẫn gọi tiếp người đã chờ
   $("b-next").lastChild.textContent = s.waitingCount ? `Gọi số tiếp theo (${s.waiting[0].displayNumber})` : "Không còn người chờ";
   $("b-skip").disabled = busy || !serving || s.waitingCount === 0;
+  $("b-recall").disabled = busy || !serving;
+  $("b-finish").disabled = busy || !serving;
+  const isOpen = q ? q.isOpen !== false : true;
+  $("b-toggle").disabled = busy;
+  $("b-toggle").lastChild.textContent = isOpen ? "Tạm dừng nhận số" : "Mở lại nhận số";
   $("openDisplay").href = `../display/${DISPLAY_FILES[queueId] || queueId}.html`;
 
   // Bảng phiếu
@@ -166,7 +206,8 @@ function renderQueue() {
   $("t-box").replaceChildren(t);
   table("t-table", ["Số thứ tự", "Thời gian lấy số", "Vị trí", "Trạng thái", "Thao tác"], rows.map((x) => {
     const vs = x.status === "WAITING" && pos.get(x.ticketNumber) <= 3 ? "SOON" : x.status;
-    const link = el("a", { href: `../patient/ticket.html?id=${encodeURIComponent(x.ticketId)}`, target: "_blank", rel: "noopener" }, "Xem phiếu");
+    const codeParam = x.accessCode ? `&code=${encodeURIComponent(x.accessCode)}` : "";
+    const link = el("a", { href: `../patient/ticket.html?id=${encodeURIComponent(x.ticketId)}${codeParam}`, target: "_blank", rel: "noopener" }, "Xem phiếu");
     return [x.displayNumber, new Date(x.createdAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }),
             x.status === "WAITING" ? `Thứ ${pos.get(x.ticketNumber) ?? "?"}` : "–", badge(vs, STATUS[vs]), link];
   }));
@@ -176,10 +217,12 @@ function renderQueue() {
 function renderClinics() {
   table("cl-table", ["Phòng khám", "Mã (prefix)", "Phòng", "Khám TB", "Trạng thái", "Đang gọi", "Đang chờ", "Thao tác"], queues.map((q) => {
     const s = sums[q.queueId];
-    const lockBtn = el("button", { className: "btn locked small", type: "button", disabled: true, title: "Chưa có API" });
-    lockBtn.append(icon("lock"), q.isOpen === false ? "Mở lại" : "Tạm dừng");
-    return [q.queueName, q.prefix, q.room, `${q.avgServiceMinutes} phút`, badge(q.isOpen === false ? "paused" : "open", q.isOpen === false ? "Tạm dừng" : "Đang nhận số"),
-            s.currentDisplay || "–", s.waitingCount, lockBtn];
+    const open = q.isOpen !== false;
+    const btn = el("button", { className: "btn outline small", type: "button", disabled: busy });
+    btn.append(icon("pause"), open ? "Tạm dừng" : "Mở lại");
+    btn.onclick = () => toggleQueueOpen(q.queueId, !open);
+    return [q.queueName, q.prefix, q.room, `${q.avgServiceMinutes} phút`, badge(open ? "open" : "paused", open ? "Đang nhận số" : "Tạm dừng"),
+            s.currentDisplay || "–", s.waitingCount, btn];
   }));
 }
 
@@ -211,24 +254,60 @@ function renderStats() {
 async function callNext(action) {
   const s = sums[queueId];
   if (busy) return;
-  // Kiểm tra trạng thái hợp lệ trước khi gọi API (backend vẫn kiểm tra lại bằng điều kiện currentNumber)
-  if (!s.waitingCount) { feed("Không còn người chờ để gọi", "warn"); return; }
+  if ((action === "complete" || action === "skip") && !s.waitingCount) { feed("Không còn người chờ để gọi", "warn"); return; }
   if (action === "skip" && !confirm(`Ghi số ${s.currentDisplay} là vắng mặt (bỏ qua lượt) và gọi số tiếp theo?`)) return;
+  if (action === "finish" && !confirm(`Hoàn thành lượt ${s.currentDisplay} mà không gọi số mới?`)) return;
   busy = true; renderQueue();
   $("msg").className = "notice info"; $("msg").replaceChildren(icon("info"), el("span", { className: "loading" }, "Đang gửi yêu cầu…"));
   try {
-    const r = await api(`/queues/${queueId}/call-next`, { method: "POST", body: JSON.stringify({ action }) });
-    const prev = r.previous ? `${s.currentDisplay} → ${r.previous.status === "SKIPPED" ? "bỏ qua (vắng mặt)" : "hoàn thành"}. ` : "";
-    const text = `${prev}Đã gọi ${r.called.displayNumber}, gửi tới ${r.websocket.sent} màn hình` + (r.notified.length ? `, đã gửi email thử nghiệm cho ${r.notified.join(", ")}` : "") + ".";
+    const r = await api(`/queues/${queueId}/call-next`, { method: "POST", staff: true, body: JSON.stringify({ action }) });
+    let text;
+    if (action === "recall") {
+      text = `Đã gọi lại ${r.called.displayNumber}, gửi tới ${r.websocket.sent} màn hình.`;
+    } else if (action === "finish") {
+      text = `Đã hoàn thành lượt ${r.finished.displayNumber} (không gọi số mới), gửi tới ${r.websocket.sent} màn hình.`;
+    } else {
+      const prev = r.previous ? `${s.currentDisplay} → ${r.previous.status === "SKIPPED" ? "bỏ qua (vắng mặt)" : "hoàn thành"}. ` : "";
+      const smsNote = (r.sms && r.sms.length)
+        ? `, SMS: ${r.sms.map((x) => `${x.displayNumber} (${x.status})`).join(", ")}`
+        : "";
+      text = `${prev}Đã gọi ${r.called.displayNumber}, gửi tới ${r.websocket.sent} màn hình`
+        + (r.notified.length ? `, email SNS: ${r.notified.join(", ")}` : "")
+        + smsNote + ".";
+    }
     $("msg").className = "notice ok"; $("msg").replaceChildren(icon("check"), el("span", {}, text));
     feed(text, "ok");
   } catch (e) {
-    const text = /409/.test(e.message) || /người khác|không còn/i.test(e.message) ? `${e.message}. Dữ liệu đã được tải lại.` : `Không gọi được số: ${e.message}`;
+    const text = /409/.test(e.message) || /người khác|không còn|không có số/i.test(e.message) ? `${e.message}. Dữ liệu đã được tải lại.` : `Thao tác không thành công: ${e.message}`;
     $("msg").className = "notice err"; $("msg").replaceChildren(icon("alert"), el("span", {}, text));
     feed(text, "err");
   }
   busy = false;
   delete tickets[queueId];
+  await refresh();
+}
+
+async function toggleQueueOpen(id, nextOpen) {
+  if (busy) return;
+  const q = queues.find((x) => x.queueId === id);
+  const name = q ? q.queueName : id;
+  const verb = nextOpen ? "Mở lại nhận số" : "Tạm dừng nhận số";
+  if (!confirm(`${verb} cho phòng khám ${name}?`)) return;
+  busy = true; render();
+  if (view === "queue") {
+    $("msg").className = "notice info"; $("msg").replaceChildren(icon("info"), el("span", { className: "loading" }, "Đang cập nhật trạng thái phòng khám…"));
+  }
+  try {
+    const r = await api(`/queues/${id}`, { method: "PATCH", staff: true, body: JSON.stringify({ isOpen: nextOpen }) });
+    const text = `${name}: đã ${nextOpen ? "mở lại" : "tạm dừng"} nhận số (gửi tới ${r.websocket.sent} màn hình).`;
+    if (view === "queue") { $("msg").className = "notice ok"; $("msg").replaceChildren(icon("check"), el("span", {}, text)); }
+    feed(text, nextOpen ? "ok" : "warn");
+  } catch (e) {
+    const text = `Không đổi được trạng thái ${name}: ${e.message}`;
+    if (view === "queue") { $("msg").className = "notice err"; $("msg").replaceChildren(icon("alert"), el("span", {}, text)); }
+    feed(text, "err");
+  }
+  busy = false;
   await refresh();
 }
 
@@ -266,10 +345,19 @@ function go(hash) {
 
 // ---------- khởi động ----------
 async function init() {
+  updateAuthUI();
+  if (!getStaffToken()) {
+    $("loginUser").focus();
+    return;
+  }
   $("state").replaceChildren(stateBox("loading", "Đang tải dữ liệu từ AWS…"));
   try {
     await loadQueues();
   } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      requireLogin("Phiên đăng nhập đã hết hạn hoặc chưa hợp lệ. Vui lòng đăng nhập lại.");
+      return;
+    }
     $("state").replaceChildren(stateBox("err", "Không tải được dữ liệu: " + e.message, init));
     return;
   }
@@ -281,11 +369,40 @@ async function init() {
   go(view === "queue" ? "queue" : location.hash.slice(1));
 }
 
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const username = $("loginUser").value.trim();
+  const password = $("loginPass").value;
+  if (!username || !password) return;
+  $("loginSubmit").disabled = true;
+  $("loginMsg").className = "notice info";
+  $("loginMsg").replaceChildren(icon("info"), el("span", { className: "loading" }, "Đang xác thực…"));
+  try {
+    const r = await api("/staff/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    setStaffSession(r.token, r.username);
+    $("loginPass").value = "";
+    $("loginMsg").replaceChildren(); $("loginMsg").className = "notice";
+    tickets = {}; sums = {}; stats = {}; loaded = false;
+    await init();
+  } catch (err) {
+    $("loginMsg").className = "notice err";
+    $("loginMsg").replaceChildren(icon("alert"), el("span", {}, err.message));
+  }
+  $("loginSubmit").disabled = false;
+};
+$("logoutBtn").onclick = () => requireLogin("");
+
 window.addEventListener("hashchange", () => go(location.hash.slice(1)));
 $("queue").onchange = () => selectQueue($("queue").value);
-$("reload").onclick = () => { tickets = {}; refresh(); };
+$("reload").onclick = () => { if (!getStaffToken()) { $("loginUser").focus(); return; } tickets = {}; refresh(); };
 $("b-next").onclick = () => callNext("complete");
 $("b-skip").onclick = () => callNext("skip");
+$("b-recall").onclick = () => callNext("recall");
+$("b-finish").onclick = () => callNext("finish");
+$("b-toggle").onclick = () => {
+  const q = queues.find((x) => x.queueId === queueId);
+  toggleQueueOpen(queueId, q ? q.isOpen === false : false);
+};
 $("search").oninput = () => renderQueue();
 document.querySelectorAll("[data-filter]").forEach((b) => {
   b.onclick = () => {
