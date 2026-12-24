@@ -3,6 +3,8 @@
 //           POST /queues/{id}/tickets (cấp số bằng atomic counter trong DynamoDB).
 // Lịch hẹn: data/appointments-demo.json – DỮ LIỆU THỬ NGHIỆM, chỉ để minh họa luồng "Đã có lịch hẹn".
 const STEPS = ["mode", "clinic", "confirm", "done"];
+const VN_PHONE_RE = /^(0|\+?84)[35789]\d{8}$/;
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 let mode = null, appt = null, selected = null, summary = null, busy = false;
 
 function showStep(step) {
@@ -126,13 +128,28 @@ document.querySelectorAll("[data-back]").forEach((b) => { b.onclick = () => show
 
 $("take").onclick = async () => {
   if (!selected || busy) return;          // chặn bấm liên tục
+  const rawPhone = $("phone").value.replace(/[\s.\-()]+/g, "").trim();
+  if (rawPhone && !VN_PHONE_RE.test(rawPhone)) {
+    notice("msg", "err", "Số điện thoại Việt Nam không hợp lệ (ví dụ: 0912345678 hoặc +84912345678).");
+    $("phone").focus();
+    return;
+  }
+  const rawEmail = $("email").value.trim().toLowerCase();
+  if (rawEmail && !EMAIL_RE.test(rawEmail)) {
+    notice("msg", "err", "Địa chỉ email không hợp lệ (ví dụ: tenban@gmail.com).");
+    $("email").focus();
+    return;
+  }
   busy = true;
   $("take").disabled = true; $("backFromConfirm").disabled = true;
   $("take").classList.add("loading");
   $("take").lastChild.textContent = "Đang lấy số";
   notice("msg", "info", "Đang gửi yêu cầu tới hệ thống…");
   // 1 requestId cho cả lần bấm. Lỗi mạng -> gửi lại cùng requestId, server trả lại phiếu cũ, không cấp số mới.
-  const body = JSON.stringify({ requestId: crypto.randomUUID(), notify: $("notify").checked });
+  const payload = { requestId: crypto.randomUUID(), notify: $("notify").checked };
+  if (rawPhone) payload.phoneNumber = rawPhone;
+  if (rawEmail) payload.email = rawEmail;
+  const body = JSON.stringify(payload);
   let t, error;
   for (let attempt = 1; attempt <= 2 && !t; attempt++) {
     try {
@@ -159,14 +176,27 @@ function showTicket(t) {
   $("r-room").textContent = $("r-room2").textContent = selected.room;
   $("r-number").textContent = t.displayNumber;
   $("r-code").textContent = t.ticketId;
+  $("r-vcode-wrap").hidden = !t.accessCode;
+  if (t.accessCode) $("r-vcode").textContent = t.accessCode;
   $("r-time").textContent = new Date(t.createdAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
   $("r-pos").textContent = `Thứ ${t.peopleAhead + 1}`;
   $("r-ahead").textContent = `${t.peopleAhead} người`;
   $("r-wait").textContent = t.peopleAhead ? minutesText(t.estimatedWaitMinutes) : "Bạn là người kế tiếp";
   $("r-current").textContent = t.currentDisplay || "Chưa gọi";
+  const hasEmail = Boolean(t.emailMasked);
+  for (const id of ["r-email-l", "r-email"]) $(id).hidden = !hasEmail;
+  if (hasEmail) {
+    $("r-email").textContent = t.emailStatus === "PENDING_CONFIRMATION"
+      ? `${t.emailMasked} – mở Gmail bấm "Confirm subscription" để nhận thông báo`
+      : `${t.emailMasked} (${t.emailStatus || "–"})`;
+  }
+  const hasPhone = Boolean(t.phoneMasked);
+  for (const id of ["r-phone-l", "r-phone"]) $(id).hidden = !hasPhone;
+  if (hasPhone) $("r-phone").textContent = `${t.phoneMasked} (${t.smsStatus || "PENDING"})`;
   for (const id of ["r-appt-l", "r-appt"]) $(id).hidden = mode !== "appt";
   if (mode === "appt") $("r-appt").textContent = `${appt.code} · ${appt.slot}`;
-  $("r-link").href = `ticket.html?id=${encodeURIComponent(t.ticketId)}`;
+  const codeQ = t.accessCode ? `&code=${encodeURIComponent(t.accessCode)}` : "";
+  $("r-link").href = `ticket.html?id=${encodeURIComponent(t.ticketId)}${codeQ}`;
   showStep("done");
   const slip = $("slip");
   slip.classList.remove("printing"); void slip.offsetWidth; slip.classList.add("printing");
@@ -177,6 +207,8 @@ $("print").onclick = () => window.print();   // trình duyệt cho chọn "Lưu 
 $("again").onclick = () => {
   mode = appt = selected = summary = null;
   $("notify").checked = false;
+  $("phone").value = "";
+  $("email").value = "";
   $("apptForm").hidden = true; $("apptCode").value = ""; $("apptMsg").replaceChildren(); $("apptMsg").className = "notice";
   document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-pressed", "false"));
   showStep("mode");

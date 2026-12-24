@@ -9,18 +9,26 @@ const CALLOUT = {
   COMPLETED: () => "Lượt khám đã hoàn thành",
   SKIPPED: () => "Lượt của bạn đã bị bỏ qua. Vui lòng liên hệ quầy hướng dẫn.",
 };
-let ticketId = "", stopWs = null, wsQueue = null;
+const SMS_LABELS = {
+  PENDING: "Chờ gửi khi còn ≤ 3 lượt",
+  SENT: "Đã gửi SMS qua AWS SNS",
+  FAILED: "Gửi SMS thất bại (AWS từ chối)",
+  TEST_MODE_NOT_SENT: "Chế độ kiểm thử (chưa gửi SMS thật do Learner Lab chặn)",
+};
+let ticketId = "", accessCode = "", stopWs = null, wsQueue = null;
 
 async function load() {
   if ($("view").hidden) $("state").replaceChildren(stateBox("loading", "Đang tra cứu phiếu…"));
   let t;
   try {
-    t = await api(`/tickets/${encodeURIComponent(ticketId)}`);
+    const q = accessCode ? `?code=${encodeURIComponent(accessCode)}` : "";
+    t = await api(`/tickets/${encodeURIComponent(ticketId)}${q}`);
   } catch (e) {
     $("view").hidden = true;
     document.title = "Tra cứu phiếu khám";
-    const notFound = /không tìm thấy|404/i.test(e.message);
-    $("state").replaceChildren(stateBox("err", notFound ? `Không tìm thấy phiếu “${ticketId}”. Kiểm tra lại mã phiếu.` : "Không tra cứu được: " + e.message, notFound ? null : load));
+    const clientErr = e.status === 404 || e.status === 403 || /không tìm thấy|404|mã xác minh|403/i.test(e.message);
+    const msg = e.status === 404 ? `Không tìm thấy phiếu “${ticketId}”. Kiểm tra lại mã phiếu.` : e.message;
+    $("state").replaceChildren(stateBox("err", msg, clientErr ? null : load));
     return;
   }
   $("state").replaceChildren();
@@ -36,6 +44,20 @@ async function load() {
   $("current").textContent = t.currentDisplay || "Chưa gọi";
   $("ahead").textContent = t.status === "WAITING" ? `${t.peopleAhead} người` : "–";
   $("wait").textContent = t.status === "WAITING" ? (t.peopleAhead ? minutesText(t.estimatedWaitMinutes) : "Bạn là người kế tiếp") : "–";
+  const hasEmail = Boolean(t.emailMasked || t.emailStatus);
+  $("email-l").hidden = $("email-st").hidden = !hasEmail;
+  if (hasEmail) {
+    const elabel = t.emailStatus === "PENDING_CONFIRMATION"
+      ? "Đã gửi thư xác nhận (bấm Confirm subscription trong Gmail)"
+      : t.emailStatus === "SUBSCRIBE_FAILED" ? "Đăng ký email thất bại" : (t.emailStatus || "Đã đăng ký");
+    $("email-st").textContent = `${t.emailMasked || ""} · ${elabel}`;
+  }
+  const hasSms = Boolean(t.phoneMasked || t.smsStatus);
+  $("sms-l").hidden = $("sms").hidden = !hasSms;
+  if (hasSms) {
+    const label = SMS_LABELS[t.smsStatus] || t.smsStatus || "PENDING";
+    $("sms").textContent = `${t.phoneMasked || ""} · ${label}` + (t.smsError ? ` (${t.smsError})` : "");
+  }
   $("updated").textContent = "Cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
   $("view").hidden = false;
   document.title = `${t.displayNumber} – ${STATUS[vs]}`;
@@ -51,7 +73,7 @@ async function load() {
   }
 }
 
-function lookup(code) {
+function lookup(code, vcode = "") {
   code = code.trim().toLowerCase();
   if (!TICKET_RE.test(code)) {
     $("view").hidden = true;
@@ -59,10 +81,15 @@ function lookup(code) {
     return;
   }
   ticketId = code;
-  history.replaceState(null, "", `?id=${encodeURIComponent(code)}`);
+  accessCode = (vcode || "").trim().toUpperCase();
+  const qs = `?id=${encodeURIComponent(code)}` + (accessCode ? `&code=${encodeURIComponent(accessCode)}` : "");
+  history.replaceState(null, "", qs);
   load();
 }
 
-$("form").onsubmit = (e) => { e.preventDefault(); lookup($("code").value); };
-const fromUrl = new URLSearchParams(location.search).get("id");
-if (fromUrl) { $("code").value = fromUrl; lookup(fromUrl); } else { $("code").focus(); }
+$("form").onsubmit = (e) => { e.preventDefault(); lookup($("code").value, $("vcode").value); };
+const params = new URLSearchParams(location.search);
+const fromUrl = params.get("id");
+const codeFromUrl = params.get("code") || "";
+if (codeFromUrl) $("vcode").value = codeFromUrl;
+if (fromUrl) { $("code").value = fromUrl; lookup(fromUrl, codeFromUrl); } else { $("code").focus(); }

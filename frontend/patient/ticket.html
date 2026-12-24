@@ -26,12 +26,13 @@
       <h1>Tra cứu phiếu khám</h1>
       <form class="panel" id="form" novalidate>
         <div class="field" style="margin-top:0">
-          <label for="code">Mã phiếu khám</label>
+          <label for="code">Mã phiếu khám &amp; Mã xác minh</label>
           <div class="row">
-            <input id="code" autocomplete="off" placeholder="Ví dụ: noi-tong-quat-12" required>
+            <input id="code" autocomplete="off" placeholder="Mã phiếu (vd: noi-tong-quat-12)" required>
+            <input id="vcode" autocomplete="off" placeholder="Mã xác minh (6 ký tự)" maxlength="12" style="max-width:190px;text-transform:uppercase">
             <button class="btn" type="submit"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#search"/></svg>Tra cứu</button>
           </div>
-          <small>Mã phiếu in trên phiếu khám, dạng <code>chuyên-khoa-số</code>. Phiếu chỉ có số thứ tự và trạng thái, không có thông tin cá nhân.</small>
+          <small>Nhập mã phiếu và mã xác minh 6 ký tự in trên phiếu (phiếu cũ không có mã xác minh có thể để trống). Không cần tài khoản nhân viên.</small>
         </div>
       </form>
 
@@ -53,6 +54,8 @@
             <dt>Đang gọi</dt><dd id="current"></dd>
             <dt>Số người phía trước</dt><dd id="ahead"></dd>
             <dt>Thời gian chờ dự kiến</dt><dd id="wait"></dd>
+            <dt id="email-l" hidden>Thông báo Email</dt><dd id="email-st" hidden></dd>
+            <dt id="sms-l" hidden>Thông báo SMS</dt><dd id="sms" hidden></dd>
           </dl>
           <p class="note">Trang tự cập nhật khi phòng khám gọi số mới. Thời gian chỉ mang tính ước tính.</p>
         </div>
@@ -62,8 +65,8 @@
   </main>
 
   <script src="../config.js"></script>
-  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/api.js?v=7"></script>
   <script src="../assets/patient-common.js?v=1"></script>
-  <script src="../assets/patient-ticket.js?v=3"></script>
+  <script src="../assets/patient-ticket.js?v=6"></script>
 </body>
 </html>

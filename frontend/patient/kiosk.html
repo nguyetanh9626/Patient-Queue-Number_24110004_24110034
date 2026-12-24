@@ -81,9 +81,19 @@
         </dl>
         <button class="btn xl" id="take" type="button"><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#ticket"/></svg>Lấy số</button>
       </div>
+      <div class="field" style="margin-top:1rem">
+        <label for="email">Email nhận thông báo riêng cho phiếu này (tùy chọn – Amazon SNS)</label>
+        <input id="email" type="email" autocomplete="email" placeholder="Ví dụ: tenban@gmail.com">
+        <small>Sau khi bấm <b>Lấy số</b>, AWS SNS sẽ gửi 1 thư xác nhận về Gmail của bạn — hãy bấm <b>Confirm subscription</b> để nhận thông báo riêng khi còn ≤ 3 lượt (lọc theo đúng mã phiếu bằng SNS Filter Policy).</small>
+      </div>
+      <div class="field" style="margin-top:0.75rem">
+        <label for="phone">Số điện thoại nhận SMS khi còn 3 lượt (tùy chọn – Việt Nam)</label>
+        <input id="phone" type="tel" autocomplete="tel" placeholder="Ví dụ: 0912345678 hoặc +84912345678">
+        <small>Hỗ trợ đầu số di động Việt Nam (<code>03/05/07/08/09</code> hoặc <code>+84</code>). Tự động chuẩn hóa sang E.164 và lưu cùng phiếu trong DynamoDB. Lưu ý: trên AWS Learner Lab quyền <code>PinpointSmsVoiceV2</code> bị chặn nên hệ thống mặc định chạy chế độ kiểm thử (<code>TEST_MODE_NOT_SENT</code>), không giả lập gửi thành công.</small>
+      </div>
       <label class="check"><input type="checkbox" id="notify">
-        <span>Gửi email thông báo thử nghiệm khi còn 3 lượt
-          <small>Bản thử nghiệm: email gửi tới hộp thư của nhóm phát triển đã xác nhận đăng ký SNS, chưa gửi tới email riêng của người bệnh (sẽ làm ở Week 3). Nội dung chỉ có số thứ tự và phòng khám.</small>
+        <span>Gửi thêm email thông báo thử nghiệm qua SNS Topic (hộp thư nhóm)
+          <small>Tùy chọn phụ từ Week 2: email gửi tới hộp thư nhóm đã xác nhận đăng ký trên SNS Topic <code>pqs-notify</code>.</small>
         </span>
       </label>
       <div class="notice" id="msg" role="status" aria-live="polite"></div>
@@ -104,13 +114,15 @@
           <p class="clinic-name" id="r-clinic"></p>
           <p class="room" id="r-room"></p>
           <p class="number" id="r-number"></p>
-          <p class="code">Mã phiếu: <b id="r-code"></b></p>
+          <p class="code">Mã phiếu: <b id="r-code"></b> <span id="r-vcode-wrap" hidden>· Mã xác minh: <b id="r-vcode"></b></span></p>
           <dl class="facts">
             <dt>Thời điểm lấy số</dt><dd id="r-time"></dd>
             <dt>Vị trí trong hàng đợi</dt><dd id="r-pos"></dd>
             <dt>Số người phía trước</dt><dd id="r-ahead"></dd>
             <dt>Thời gian chờ dự kiến</dt><dd id="r-wait"></dd>
             <dt>Đang gọi</dt><dd id="r-current"></dd>
+            <dt id="r-email-l" hidden>Email thông báo</dt><dd id="r-email" hidden></dd>
+            <dt id="r-phone-l" hidden>SMS thông báo</dt><dd id="r-phone" hidden></dd>
             <dt id="r-appt-l" hidden>Lịch hẹn (thử nghiệm)</dt><dd id="r-appt" hidden></dd>
           </dl>
           <p class="note">Thời gian chỉ mang tính ước tính = số người phía trước × thời gian khám trung bình của chuyên khoa.</p>
@@ -139,8 +151,8 @@
   </main>
 
   <script src="../config.js"></script>
-  <script src="../assets/api.js?v=5"></script>
+  <script src="../assets/api.js?v=7"></script>
   <script src="../assets/patient-common.js?v=1"></script>
-  <script src="../assets/patient-kiosk.js?v=3"></script>
+  <script src="../assets/patient-kiosk.js?v=6"></script>
 </body>
 </html>

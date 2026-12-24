@@ -64,7 +64,15 @@ function render(q) {
   $("avg").textContent = q.avgServiceMinutes;
   $("updated").textContent = "Cập nhật lúc " + new Date().toLocaleTimeString("vi-VN");
 
-  if (lastCalled !== null && q.currentNumber !== lastCalled) {
+  if (q.isOpen !== undefined) {
+    const paused = q.isOpen === false;
+    $("notice").classList.toggle("alert", paused);
+    $("noticeText").textContent = paused
+      ? `${q.queueName} tạm dừng nhận số mới. Người đã có số vẫn được gọi theo thứ tự.`
+      : `${q.queueName} đang tiếp nhận bệnh nhân tại ${q.room}.`;
+  }
+
+  if ((lastCalled !== null && q.currentNumber !== lastCalled) || q.recall === true) {
     $("called").classList.remove("flash"); void $("called").offsetWidth; $("called").classList.add("flash");
     chime();
   }
