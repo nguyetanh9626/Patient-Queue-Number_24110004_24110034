@@ -1,0 +1,132 @@
+
+=================== 1. THOI GIAN - ACCOUNT ID - REGION ===================
+UTC      : 2026-12-23 09:41:43
+Viet Nam : 2026-12-23 16:41:43
+Region   : us-east-1
+----------------------------------------------------------------------------------------------------------
+|                                            GetCallerIdentity                                           |
++---------+----------------------------------------------------------------------------------------------+
+|  Account|  040942503357                                                                                |
+|  Arn    |  arn:aws:sts::040942503357:assumed-role/voclabs/user5762828=24110004@student.hcmute.edu.vn   |
+|  UserId |  AROAQTCC5AW6W6X3F7Y7V:user5762828=24110004@student.hcmute.edu.vn                            |
++---------+----------------------------------------------------------------------------------------------+
+arn:aws:iam::040942503357:role/LabRole
+
+=================== 2. KIEM TRA BUCKET WEEK 1 ===================
+{
+    "BucketArn": "arn:aws:s3:::pqs-web-040942503357-us-east-1",
+    "BucketRegion": "us-east-1",
+    "AccessPointAlias": false
+}
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+
+=================== 3. DONG GOI LAMBDA (upload zip vao s3://pqs-web-040942503357-us-east-1/deploy/) ===================
+Uploading to deploy/9c3841f93a7fe52364c71c4db436e871  14054 / 14054.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file /tmp/pqs-packaged.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file /tmp/pqs-packaged.yaml --stack-name <YOUR STACK NAME>
+
+=================== 4. TAO / CAP NHAT STACK pqs-week2 (co the mat 5-15 phut neu tao CloudFront) ===================
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - pqs-week2
+joz8tn
+
+=================== 5. NAP DU LIEU MAU (chi khi bang pqs-Queues dang rong) ===================
+Bang da co 3 phong kham -> khong ghi de (giu bo dem so).
+--------------------------------------------------------------
+|                            Scan                            |
++---------+-------------+------------------+-----------------+
+| current | lastIssued  |      name        |     queueId     |
++---------+-------------+------------------+-----------------+
+|  3      |  3          |  Nhi khoa        |  nhi            |
+|  14     |  14         |  Nội tổng quát  |  noi-tong-quat  |
+|  2      |  22         |  Tai Mũi Họng    |  tai-mui-hong   |
++---------+-------------+------------------+-----------------+
+
+=================== 6. UPLOAD GIAO DIEN WEB vao s3://pqs-web-040942503357-us-east-1/web/ ===================
+Completed 6.5 KiB/101.0 KiB (111.8 KiB/s) with 20 file(s) remainingupload: frontend/assets/api.js to s3://pqs-web-040942503357-us-east-1/web/assets/api.js
+Completed 6.5 KiB/101.0 KiB (111.8 KiB/s) with 19 file(s) remainingCompleted 11.6 KiB/101.0 KiB (194.4 KiB/s) with 19 file(s) remainingupload: frontend/assets/display.js to s3://pqs-web-040942503357-us-east-1/web/assets/display.js
+Completed 11.6 KiB/101.0 KiB (194.4 KiB/s) with 18 file(s) remainingCompleted 18.0 KiB/101.0 KiB (289.2 KiB/s) with 18 file(s) remainingupload: frontend/assets/icons.svg to s3://pqs-web-040942503357-us-east-1/web/assets/icons.svg
+Completed 18.0 KiB/101.0 KiB (289.2 KiB/s) with 17 file(s) remainingCompleted 27.1 KiB/101.0 KiB (421.9 KiB/s) with 17 file(s) remainingupload: frontend/assets/patient-kiosk.js to s3://pqs-web-040942503357-us-east-1/web/assets/patient-kiosk.js
+Completed 27.1 KiB/101.0 KiB (421.9 KiB/s) with 16 file(s) remainingCompleted 30.9 KiB/101.0 KiB (429.0 KiB/s) with 16 file(s) remainingupload: frontend/assets/patient-ticket.js to s3://pqs-web-040942503357-us-east-1/web/assets/patient-ticket.js
+Completed 30.9 KiB/101.0 KiB (429.0 KiB/s) with 15 file(s) remainingCompleted 31.5 KiB/101.0 KiB (432.1 KiB/s) with 15 file(s) remainingupload: frontend/assets/patient-common.js to s3://pqs-web-040942503357-us-east-1/web/assets/patient-common.js
+Completed 31.5 KiB/101.0 KiB (432.1 KiB/s) with 14 file(s) remainingCompleted 32.1 KiB/101.0 KiB (382.3 KiB/s) with 14 file(s) remainingupload: frontend/data/appointments-demo.json to s3://pqs-web-040942503357-us-east-1/web/data/appointments-demo.json
+Completed 32.1 KiB/101.0 KiB (382.3 KiB/s) with 13 file(s) remainingCompleted 57.2 KiB/101.0 KiB (674.7 KiB/s) with 13 file(s) remainingupload: frontend/assets/style.css to s3://pqs-web-040942503357-us-east-1/web/assets/style.css
+Completed 57.2 KiB/101.0 KiB (674.7 KiB/s) with 12 file(s) remainingCompleted 57.4 KiB/101.0 KiB (665.1 KiB/s) with 12 file(s) remainingupload: frontend/config.js to s3://pqs-web-040942503357-us-east-1/web/config.js
+Completed 57.4 KiB/101.0 KiB (665.1 KiB/s) with 11 file(s) remainingCompleted 58.0 KiB/101.0 KiB (658.3 KiB/s) with 11 file(s) remainingupload: frontend/display.html to s3://pqs-web-040942503357-us-east-1/web/display.html
+Completed 58.0 KiB/101.0 KiB (658.3 KiB/s) with 10 file(s) remainingCompleted 60.8 KiB/101.0 KiB (670.8 KiB/s) with 10 file(s) remainingupload: frontend/display/nhi-khoa.html to s3://pqs-web-040942503357-us-east-1/web/display/nhi-khoa.html
+Completed 60.8 KiB/101.0 KiB (670.8 KiB/s) with 9 file(s) remainingCompleted 61.9 KiB/101.0 KiB (665.1 KiB/s) with 9 file(s) remainingupload: frontend/display/index.html to s3://pqs-web-040942503357-us-east-1/web/display/index.html
+Completed 61.9 KiB/101.0 KiB (665.1 KiB/s) with 8 file(s) remainingCompleted 80.7 KiB/101.0 KiB (860.4 KiB/s) with 8 file(s) remainingupload: frontend/assets/staff-dashboard.js to s3://pqs-web-040942503357-us-east-1/web/assets/staff-dashboard.js
+Completed 80.7 KiB/101.0 KiB (860.4 KiB/s) with 7 file(s) remainingCompleted 83.5 KiB/101.0 KiB (831.0 KiB/s) with 7 file(s) remainingupload: frontend/display/noi-tong-quat.html to s3://pqs-web-040942503357-us-east-1/web/display/noi-tong-quat.html
+Completed 83.5 KiB/101.0 KiB (831.0 KiB/s) with 6 file(s) remainingCompleted 86.2 KiB/101.0 KiB (852.4 KiB/s) with 6 file(s) remainingupload: frontend/display/tai-mui-hong.html to s3://pqs-web-040942503357-us-east-1/web/display/tai-mui-hong.html
+Completed 86.2 KiB/101.0 KiB (852.4 KiB/s) with 5 file(s) remainingCompleted 88.1 KiB/101.0 KiB (841.1 KiB/s) with 5 file(s) remainingupload: frontend/index.html to s3://pqs-web-040942503357-us-east-1/web/index.html
+Completed 88.1 KiB/101.0 KiB (841.1 KiB/s) with 4 file(s) remainingCompleted 88.6 KiB/101.0 KiB (776.7 KiB/s) with 4 file(s) remainingupload: frontend/ticket.html to s3://pqs-web-040942503357-us-east-1/web/ticket.html
+Completed 88.6 KiB/101.0 KiB (776.7 KiB/s) with 3 file(s) remainingCompleted 89.0 KiB/101.0 KiB (770.9 KiB/s) with 3 file(s) remainingupload: frontend/kiosk.html to s3://pqs-web-040942503357-us-east-1/web/kiosk.html
+Completed 89.0 KiB/101.0 KiB (770.9 KiB/s) with 2 file(s) remainingCompleted 92.5 KiB/101.0 KiB (784.2 KiB/s) with 2 file(s) remainingupload: frontend/patient/ticket.html to s3://pqs-web-040942503357-us-east-1/web/patient/ticket.html
+Completed 92.5 KiB/101.0 KiB (784.2 KiB/s) with 1 file(s) remainingCompleted 101.0 KiB/101.0 KiB (849.1 KiB/s) with 1 file(s) remainingupload: frontend/patient/kiosk.html to s3://pqs-web-040942503357-us-east-1/web/patient/kiosk.html
+2026-12-23 09:42:46       6694 web/assets/api.js
+2026-12-23 09:42:46       5189 web/assets/display.js
+2026-12-23 09:42:46       6575 web/assets/icons.svg
+2026-12-23 09:42:46        633 web/assets/patient-common.js
+2026-12-23 09:42:46       9342 web/assets/patient-kiosk.js
+2026-12-23 09:42:46       3799 web/assets/patient-ticket.js
+2026-12-23 09:42:46      19263 web/assets/staff-dashboard.js
+2026-12-23 09:42:46      25690 web/assets/style.css
+2026-12-23 09:42:46        235 web/config.js
+2026-12-23 09:42:46        653 web/data/appointments-demo.json
+2026-12-23 09:42:46        610 web/display.html
+2026-12-23 09:42:46       1170 web/display/index.html
+2026-12-23 09:42:46       2796 web/display/nhi-khoa.html
+2026-12-23 09:42:46       2826 web/display/noi-tong-quat.html
+2026-12-23 09:42:46       2819 web/display/tai-mui-hong.html
+2026-12-23 09:42:46       1959 web/index.html
+2026-12-23 09:42:46        417 web/kiosk.html
+2026-12-23 09:42:46       8765 web/patient/kiosk.html
+2026-12-23 09:42:46       3582 web/patient/ticket.html
+2026-12-23 09:42:46        437 web/ticket.html
+
+=================== 7. KET QUA ===================
+REST API     : https://414ygqbd1a.execute-api.us-east-1.amazonaws.com/prod
+WebSocket    : wss://08zltz3wki.execute-api.us-east-1.amazonaws.com/prod
+SNS topic    : arn:aws:sns:us-east-1:040942503357:pqs-notify
+Staff Key ID : 9zvqoqoko2  (KHONG in gia tri key ra log)
+  Lay gia tri key trong CloudShell (nhap vao trang nhan vien):
+  aws apigateway get-api-key --api-key 9zvqoqoko2 --include-value --query value --output text
+CloudWatch   : https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#dashboards/dashboard/pqs-dashboard
+CORS Origin  : http://localhost:8080
+Website      : '(khong dung CloudFront - xem README muc chay giao dien tren may)'
+Tai nguyen co tag Project=PatientQueueSystem:
+arn:aws:apigateway:us-east-1::/apis/08zltz3wki/stages/prod
+arn:aws:apigateway:us-east-1::/apikeys/9zvqoqoko2
+arn:aws:cloudwatch:us-east-1:040942503357:alarm:pqs-rest-api-5xx
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Connections
+arn:aws:lambda:us-east-1:040942503357:function:pqs-GetQueue
+arn:aws:lambda:us-east-1:040942503357:function:pqs-GetTicket
+arn:aws:apigateway:us-east-1::/apis/08zltz3wki
+arn:aws:apigateway:us-east-1::/restapis/414ygqbd1a
+arn:aws:s3:::pqs-web-040942503357-us-east-1
+arn:aws:sns:us-east-1:040942503357:pqs-notify
+arn:aws:apigateway:us-east-1::/restapis/414ygqbd1a/stages/prod
+arn:aws:lambda:us-east-1:040942503357:function:pqs-WebSocketConnect
+arn:aws:cloudwatch:us-east-1:040942503357:alarm:pqs-lambda-errors
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Tickets
+arn:aws:apigateway:us-east-1::/usageplans/8hwjv9
+arn:aws:cloudwatch:us-east-1:040942503357:alarm:pqs-lambda-throttles
+arn:aws:cloudwatch::040942503357:dashboard/pqs-dashboard
+arn:aws:dynamodb:us-east-1:040942503357:table/pqs-Queues
+arn:aws:lambda:us-east-1:040942503357:function:pqs-CreateTicket
+arn:aws:lambda:us-east-1:040942503357:function:pqs-CallNext
+arn:aws:lambda:us-east-1:040942503357:function:pqs-WebSocketDisconnect
+arn:aws:cloudformation:us-east-1:040942503357:stack/pqs-week2/4b4c3790-f91d-11f1-9be5-0e3535c62795
+arn:aws:cloudwatch:us-east-1:040942503357:alarm:pqs-sns-publish-failed
+
+=================== XONG - 2026-12-23 16:42:47 (gio VN) ===================
