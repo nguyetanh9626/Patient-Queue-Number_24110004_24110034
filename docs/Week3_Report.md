@@ -7,13 +7,11 @@
 | Nhóm thực hiện | 24110004 – Phan Minh Nguyệt Anh; 24110034 – Nguyễn Bảo Ngân |
 | Môi trường | AWS Academy Learner Lab, Region `us-east-1`, tài khoản `040942503357`, stack `pqs-week2` |
 
-## 1. Mục tiêu và phạm vi Week 3
+## 1. Mục tiêu, phạm vi và trạng thái thực tế trên AWS (lưu ý quan trọng)
 
-Bám sát 4 trọng tâm của Week 3 trong phạm vi Phase 1:
-- **Integration:** Hoàn thiện kết nối giữa Kiosk, Tra cứu phiếu, Dashboard nhân viên, Màn hình TV (WebSocket) và thông báo Amazon SNS.
-- **Security:** Thống nhất một cơ chế xác thực nhân viên tại API Gateway (**Lambda Token Authorizer `pqs-StaffAuthorizer`**), ẩn mục nhân viên khỏi trang chủ, thu hẹp CORS và bổ sung mã xác minh 6 ký tự (`accessCode`) khi tra cứu phiếu.
-- **Monitoring (CloudWatch):** Log JSON kèm `requestId`, metric EMF nghiệp vụ (`TicketsIssued`, `CallsMade`, `WaitingCount`, `WsMessagesSent`, `SnsPublished`, `SnsPublishFailed`), 4 Alarm (`OK`), Dashboard `pqs-dashboard` và log retention 14 ngày.
-- **Automation / IaC:** Khai báo toàn bộ tài nguyên trong `backend/template.yaml` và triển khai lại an toàn không mất dữ liệu DynamoDB bằng `aws/deployment-scripts/deploy.sh`.
+Bám sát 4 trọng tâm của Week 3 trong phạm vi Phase 1 (Integration, Security, Monitoring, Automation/IaC). Để tránh hiểu nhầm giữa mã nguồn cục bộ và hệ thống đang chạy trên AWS:
+- **Bản đã triển khai và kiểm chứng thật trên AWS Learner Lab (23/12/2026):** sử dụng **API Key (`pqs-staff-key`, `x-api-key`)**, **4 CloudWatch Alarm ở trạng thái `OK`** + **Dashboard `pqs-dashboard`**, WebSocket thời gian thực, **SNS Email Filter Policy** (2 hộp thư riêng `NTQ-028`, `NHI-012`) và 20/20 atomic counter không trùng (`evidence/Week3/`).
+- **Bản nâng cấp hoàn thiện trong mã nguồn + `backend/template.yaml` + PASS 16/16 unit test cục bộ (`moto`), CHƯA triển khai lên AWS:** thay `API Key` bằng **API Gateway Lambda Token Authorizer (`pqs-StaffAuthorizer`, `POST /staff/login`, `Bearer token`)**, thêm mã xác minh **`accessCode`** 6 ký tự khi tra cứu phiếu và 2 metric EMF `CallsMade`/`WaitingCount`. Các ca `W3-TC04`, `W3-TC05`, `W3-TC06` (bản Bearer) sẽ chạy trên AWS sau khi triển khai lại stack `pqs-week2`.
 
 ## 2. Những nội dung đã hoàn thiện trong Week 3
 
