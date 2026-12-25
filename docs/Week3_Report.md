@@ -7,11 +7,11 @@
 | Nhóm thực hiện | 24110004 – Phan Minh Nguyệt Anh; 24110034 – Nguyễn Bảo Ngân |
 | Môi trường | AWS Academy Learner Lab, Region `us-east-1`, tài khoản `040942503357`, stack `pqs-week2` |
 
-## 1. Mục tiêu, phạm vi và trạng thái thực tế trên AWS (lưu ý quan trọng)
+## 1. Mục tiêu, phạm vi và trạng thái thực tế trên AWS
 
-Bám sát 4 trọng tâm của Week 3 trong phạm vi Phase 1 (Integration, Security, Monitoring, Automation/IaC). Để tránh hiểu nhầm giữa mã nguồn cục bộ và hệ thống đang chạy trên AWS:
-- **Bản đã triển khai và kiểm chứng thật trên AWS Learner Lab (23/12/2026):** sử dụng **API Key (`pqs-staff-key`, `x-api-key`)**, **4 CloudWatch Alarm ở trạng thái `OK`** + **Dashboard `pqs-dashboard`**, WebSocket thời gian thực, **SNS Email Filter Policy** (2 hộp thư riêng `NTQ-028`, `NHI-012`) và 20/20 atomic counter không trùng (`evidence/Week3/`).
-- **Bản nâng cấp hoàn thiện trong mã nguồn + `backend/template.yaml` + PASS 16/16 unit test cục bộ (`moto`), CHƯA triển khai lên AWS:** thay `API Key` bằng **API Gateway Lambda Token Authorizer (`pqs-StaffAuthorizer`, `POST /staff/login`, `Bearer token`)**, thêm mã xác minh **`accessCode`** 6 ký tự khi tra cứu phiếu và 2 metric EMF `CallsMade`/`WaitingCount`. Các ca `W3-TC04`, `W3-TC05`, `W3-TC06` (bản Bearer) sẽ chạy trên AWS sau khi triển khai lại stack `pqs-week2`.
+Bám sát 4 trọng tâm của Week 3 trong phạm vi Phase 1 (Integration, Security, Monitoring, Automation/IaC):
+- **Đợt 1 (23/12/2026):** Triển khai bản `API Key` (`pqs-staff-key`), **4 CloudWatch Alarm `OK`** + **Dashboard `pqs-dashboard`**, WebSocket thời gian thực, **SNS Email Filter Policy** (2 hộp thư riêng `NTQ-028`, `NHI-012`) và 20/20 atomic counter không trùng (`TC03`).
+- **Đợt 2 (25/12/2026 – hoàn thiện theo nhận xét GVHD):** Đã triển khai thật lên AWS Learner Lab `040942503357` bản **API Gateway Lambda Token Authorizer (`staff_auth` / `pqs-StaffAuthorizer`, `POST /staff/login`, `Authorization: Bearer <token>`)**, gỡ bỏ `API Key` thừa, đủ **7 Lambda**, mã xác minh **`accessCode`** 6 ký tự (đã lưu trong `pqs-Tickets` song song phiếu cũ không mất dữ liệu) và kiểm chứng trực tiếp toàn bộ luồng `W3-TC01` → `W3-TC14` trên AWS (`evidence/Week3/`).
 
 ## 2. Những nội dung đã hoàn thiện trong Week 3
 
@@ -49,7 +49,7 @@ Bám sát 4 trọng tâm của Week 3 trong phạm vi Phase 1 (Integration, Secu
 |---|---|
 | Lấy số (atomic counter 20/20), tra cứu phiếu, gọi số, WebSocket, SNS Email Filter Policy (2 hộp thư riêng), CloudWatch 4 Alarm `OK` + `pqs-dashboard`, deploy không mất dữ liệu | **Đã triển khai và kiểm chứng thật trên AWS (23/12/2026)**, có minh chứng trong `evidence/Week3/` |
 | SNS SMS cho SĐT Việt Nam (`+84`) | **Đã kiểm tra thật trên AWS (23/12):** Learner Lab chặn `PinpointSmsVoiceV2` (`AuthorizationError`); giữ tích hợp chế độ `test` (`TEST_MODE_NOT_SENT`) |
-| `pqs-StaffAuthorizer` (`POST /staff/login`, Bearer token), gỡ `StaffApiKey` thừa, mã xác minh `accessCode`, metric EMF `CallsMade`/`WaitingCount` & `requestId` log | **Đã hoàn thiện trong source code, `template.yaml` và PASS 16/16 unit test cục bộ (`moto`)**; **chưa deploy lại lên AWS** (chờ nhóm xác nhận deploy kèm `STAFF_PASSWORD`) |
+| `pqs-StaffAuthorizer` (`staff_auth`, `POST /staff/login`, Bearer token), mã xác minh `accessCode` (403/200), cô lập 2 màn hình TV khác phòng (`NTQ-028` / `NHI-009`), đủ 7 Lambda & cập nhật không mất dữ liệu | **Đã triển khai và kiểm chứng thật trên AWS (25/12/2026 10:09–10:26)**, có đầy đủ 11 ảnh minh chứng mới trong `evidence/Week3/` |
 
 ## 4. Những vấn đề gặp phải và cách xử lý
 

@@ -1,0 +1,125 @@
+
+=================== THOI GIAN / ACCOUNT ===================
+Viet Nam: 2026-12-25 10:06:05  API: https://414ygqbd1a.execute-api.us-east-1.amazonaws.com/prod
+040942503357
+
+=================== W3-LOGIN - Dang nhap nhan vien (sai -> 401, dung -> 200 lay Bearer token) ===================
+> POST /staff/login {"username":"staff","password":"sai-mat-khau"}
+{"error": "Tên đăng nhập hoặc mật khẩu không đúng"}
+< HTTP 401
+> POST /staff/login (tai khoan dung, khong in mat khau/token)
+< HTTP 200
+Da nhan Bearer token thanh cong (an gia tri).
+
+=================== W3-AUTH - Kiem tra phan quyen: route nhan vien KHONG co token phai tra 401/403 ===================
+> POST /queues/noi-tong-quat/call-next {"action":"complete"}
+{"message":"Unauthorized"}
+< HTTP 401
+> PATCH /queues/noi-tong-quat {"isOpen":true}
+{"message":"Unauthorized"}
+< HTTP 401
+> GET /queues/noi-tong-quat/statistics 
+{"message":"Unauthorized"}
+< HTTP 401
+> GET /queues/noi-tong-quat/tickets?limit=5 
+{"message":"Unauthorized"}
+< HTTP 401
+
+=================== TC05 - REST: lay so (POST /queues/noi-tong-quat/tickets) + kiem tra accessCode ===================
+{"ticketId": "noi-tong-quat-31", "accessCode": "7232BE", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 31, "displayNumber": "NTQ-031", "status": "WAITING", "createdAt": "2026-12-25T03:06:08Z", "currentNumber": 26, "currentDisplay": "NTQ-026", "peopleAhead": 4, "estimatedWaitMinutes": 40, "avgServiceMinutes": 10, "phoneMasked": null, "smsStatus": null, "emailMasked": null, "emailStatus": null, "duplicate": false, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 201
+-- Tra cuu phieu moi THIEU ma xac minh (mong doi 403):
+> GET /tickets/noi-tong-quat-31 
+{"error": "Cần nhập đúng mã xác minh (6 ký tự in trên phiếu) để tra cứu phiếu này"}
+< HTTP 403
+-- Tra cuu phieu moi DUNG ma xac minh (mong doi 200):
+> GET /tickets/noi-tong-quat-31?code=7232BE 
+{"ticketId": "noi-tong-quat-31", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "ticketNumber": 31, "displayNumber": "NTQ-031", "status": "WAITING", "createdAt": "2026-12-25T03:06:08Z", "calledAt": null, "currentNumber": 26, "currentDisplay": "NTQ-026", "peopleAhead": 4, "estimatedWaitMinutes": 40, "phoneMasked": null, "smsStatus": null, "smsSentAt": null, "smsError": null, "smsPreview": null, "emailMasked": null, "emailStatus": null, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 200
+
+=================== TC05b - Retry cung requestId -> tra lai phieu cu (duplicate=true) ===================
+> POST /queues/noi-tong-quat/tickets {"requestId":"test-1798167969"}
+{"ticketId": "noi-tong-quat-32", "accessCode": "94D10D", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 32, "displayNumber": "NTQ-032", "status": "WAITING", "createdAt": "2026-12-25T03:06:10Z", "currentNumber": 26, "currentDisplay": "NTQ-026", "peopleAhead": 5, "estimatedWaitMinutes": 50, "avgServiceMinutes": 10, "phoneMasked": null, "smsStatus": null, "emailMasked": null, "emailStatus": null, "duplicate": false, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 201
+> POST /queues/noi-tong-quat/tickets {"requestId":"test-1798167969"}
+{"ticketId": "noi-tong-quat-32", "accessCode": "94D10D", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "ticketNumber": 32, "displayNumber": "NTQ-032", "status": "WAITING", "createdAt": "2026-12-25T03:06:10Z", "currentNumber": 26, "currentDisplay": "NTQ-026", "peopleAhead": 5, "estimatedWaitMinutes": 50, "avgServiceMinutes": 10, "phoneMasked": null, "smsStatus": null, "emailMasked": null, "emailStatus": null, "duplicate": true, "note": "Thời gian chờ chỉ là ước tính, không phải thời gian chính xác."}
+< HTTP 200
+
+=================== TC06 - REST: danh sach phong kham + hang doi (cong khai) ===================
+> GET /queues 
+{"queues": [{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "prefix": "NTQ", "isOpen": true, "avgServiceMinutes": 10}, {"queueId": "nhi", "queueName": "Nhi khoa", "room": "Phòng 102", "prefix": "NHI", "isOpen": true, "avgServiceMinutes": 8}, {"queueId": "tai-mui-hong", "queueName": "Tai Mũi Họng", "room": "Phòng 201", "prefix": "TMH", "isOpen": true, "avgServiceMinutes": 12}]}
+< HTTP 200
+> GET /queues/noi-tong-quat 
+{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "isOpen": true, "currentNumber": 26, "currentDisplay": "NTQ-026", "lastIssued": 32, "waitingCount": 6, "waiting": [{"ticketNumber": 27, "displayNumber": "NTQ-027"}, {"ticketNumber": 28, "displayNumber": "NTQ-028"}, {"ticketNumber": 29, "displayNumber": "NTQ-029"}, {"ticketNumber": 30, "displayNumber": "NTQ-030"}, {"ticketNumber": 31, "displayNumber": "NTQ-031"}, {"ticketNumber": 32, "displayNumber": "NTQ-032"}], "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 60, "lastCalledAt": "2026-12-24T11:38:03Z"}
+< HTTP 200
+
+=================== TC06b - Route nhan vien CO Bearer token (/statistics, /tickets) ===================
+> [STAFF] GET /queues/noi-tong-quat/statistics 
+{"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "totalIssued": 32, "totalTickets": 32, "byStatus": {"WAITING": 6, "CALLED": 1, "COMPLETED": 22, "SKIPPED": 3}, "currentNumber": 26, "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 60}
+< HTTP 200
+> [STAFF] GET /queues/noi-tong-quat/tickets?limit=5 
+{"queueId": "noi-tong-quat", "currentNumber": 26, "lastIssued": 32, "count": 5, "tickets": [{"ticketId": "noi-tong-quat-32", "accessCode": "94D10D", "ticketNumber": 32, "displayNumber": "NTQ-032", "status": "WAITING", "createdAt": "2026-12-25T03:06:10Z", "calledAt": null, "finishedAt": null, "notify": false, "notifiedAt": null, "smsStatus": null, "smsSentAt": null, "smsError": null, "phoneMasked": null}, {"ticketId": "noi-tong-quat-31", "accessCode": "7232BE", "ticketNumber": 31, "displayNumber": "NTQ-031", "status": "WAITING", "createdAt": "2026-12-25T03:06:08Z", "calledAt": null, "finishedAt": null, "notify": true, "notifiedAt": null, "smsStatus": null, "smsSentAt": null, "smsError": null, "phoneMasked": null}, {"ticketId": "noi-tong-quat-30", "accessCode": "AFA74B", "ticketNumber": 30, "displayNumber": "NTQ-030", "status": "WAITING", "createdAt": "2026-12-24T11:38:00Z", "calledAt": null, "finishedAt": null, "notify": false, "notifiedAt": null, "smsStatus": null, "smsSentAt": null, "smsError": null, "phoneMasked": null}, {"ticketId": "noi-tong-quat-29", "accessCode": "05DCF1", "ticketNumber": 29, "displayNumber": "NTQ-029", "status": "WAITING", "createdAt": "2026-12-24T11:37:58Z", "calledAt": null, "finishedAt": null, "notify": true, "notifiedAt": "2026-12-24T11:38:03Z", "smsStatus": null, "smsSentAt": null, "smsError": null, "phoneMasked": null}, {"ticketId": "noi-tong-quat-28", "accessCode": null, "ticketNumber": 28, "displayNumber": "NTQ-028", "status": "WAITING", "createdAt": "2026-12-23T10:52:15Z", "calledAt": null, "finishedAt": null, "notify": true, "notifiedAt": "2026-12-23T10:55:08Z", "smsStatus": null, "smsSentAt": null, "smsError": null, "phoneMasked": null}]}
+< HTTP 200
+
+=================== TC04b - Du lieu khong hop le (mong doi 400/404) ===================
+> POST /queues/KHONG-HOP-LE/tickets {}
+{"error": "queueId không hợp lệ"}
+< HTTP 400
+> POST /queues/khong-ton-tai/tickets {}
+{"error": "Không tìm thấy phòng khám 'khong-ton-tai'"}
+< HTTP 404
+> POST /queues/nhi/tickets {not json
+{"error": "Body phải là JSON hợp lệ"}
+< HTTP 400
+> GET /tickets/abc 
+{"error": "ticketId không hợp lệ, ví dụ đúng: noi-tong-quat-12"}
+< HTTP 400
+> [STAFF] POST /queues/nhi/call-next {"action":"xoa"}
+{"error": "action phải là 'complete', 'skip', 'recall' hoặc 'finish'"}
+< HTTP 400
+> [STAFF] GET /queues/noi-tong-quat/tickets?status=SAI 
+{"error": "status phải là WAITING, CALLED, COMPLETED hoặc SKIPPED"}
+< HTTP 400
+> [STAFF] GET /queues/noi-tong-quat/tickets?limit=999 
+{"error": "limit phải là số từ 1 đến 200"}
+< HTTP 400
+
+=================== TC08a - Goi so tiep theo co Bearer token (POST /queues/noi-tong-quat/call-next) ===================
+> [STAFF] POST /queues/noi-tong-quat/call-next {"action":"complete"}
+{"called": {"ticketId": "noi-tong-quat-27", "ticketNumber": 27, "displayNumber": "NTQ-027"}, "previous": {"ticketNumber": 26, "status": "COMPLETED"}, "queue": {"queueId": "noi-tong-quat", "queueName": "Nội tổng quát", "room": "Phòng 101", "isOpen": true, "currentNumber": 27, "currentDisplay": "NTQ-027", "lastIssued": 32, "waitingCount": 5, "waiting": [{"ticketNumber": 28, "displayNumber": "NTQ-028"}, {"ticketNumber": 29, "displayNumber": "NTQ-029"}, {"ticketNumber": 30, "displayNumber": "NTQ-030"}, {"ticketNumber": 31, "displayNumber": "NTQ-031"}, {"ticketNumber": 32, "displayNumber": "NTQ-032"}], "avgServiceMinutes": 10, "estimatedWaitMinutesForNewTicket": 50, "lastCalledAt": "2026-12-25T03:06:13Z"}, "websocket": {"sent": 0, "removed": 0, "failed": 0}, "notified": [], "sms": []}
+< HTTP 200
+
+=================== TC03 - ATOMIC COUNTER: 20 request lay so dong thoi (10 song song) vao tai-mui-hong ===================
+HTTP 201: 20 / 20   (cac ma khac: )
+So da cap: 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 
+So bi trung: 0
+KET QUA TC03: PASS (khong trung so)
+
+=================== W3-SNS - Kiem tra SNS subscription ===================
+----------------------------------------------------------------------------------------------------
+|                                     ListSubscriptionsByTopic                                     |
++----------+---------------------------------------------------------------------------------------+
+| Protocol |                                        Status                                         |
++----------+---------------------------------------------------------------------------------------+
+|  email   |  arn:aws:sns:us-east-1:040942503357:pqs-notify:72eb768a-b9f5-4528-910e-1fa2ebff82af   |
+|  email   |  arn:aws:sns:us-east-1:040942503357:pqs-notify:5e30174d-c03f-4a7e-b312-dd7991375096   |
++----------+---------------------------------------------------------------------------------------+
+
+=================== W3-CW - Kiem tra CloudWatch Alarms va Dashboard ===================
+---------------------------------------------------------
+|                    DescribeAlarms                     |
++-------------------------+--------------------+--------+
+|          Alarm          |      Metric        | State  |
++-------------------------+--------------------+--------+
+|  pqs-lambda-errors      |  Errors            |  OK    |
+|  pqs-lambda-throttles   |  Throttles         |  OK    |
+|  pqs-rest-api-5xx       |  5XXError          |  OK    |
+|  pqs-sns-publish-failed |  SnsPublishFailed  |  OK    |
++-------------------------+--------------------+--------+
+-------------------
+| ListDashboards  |
++-----------------+
+|  pqs-dashboard  |
++-----------------+
+
+=================== XONG - 2026-12-25 10:06:17 (gio VN) ===================
