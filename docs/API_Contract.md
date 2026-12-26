@@ -77,11 +77,12 @@ window.PQS_CONFIG = { API_URL: "<RestApiUrl>", WS_URL: "<WebSocketUrl>" };
 
 ### 3.4 `POST /queues/{queueId}/tickets`
 
-Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-]>", "notify": true|false, "phoneNumber": "<SĐT Việt Nam 0xxxxxxxxx hoặc +84xxxxxxxxx>"}`
+Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-]>", "notify": true|false, "phoneNumber": "<SĐT Việt Nam 0xxxxxxxxx hoặc +84xxxxxxxxx>", "email": "<email nhận thông báo riêng qua SNS Filter Policy>"}`
 
 - 201: cấp số mới. 200: `requestId` đã dùng, trả lại phiếu cũ (`duplicate: true`).
-- Lỗi: 400 (dữ liệu sai hoặc `phoneNumber` không đúng định dạng Việt Nam), 404, 409 (phòng khám tạm ngừng `isOpen=false`), 500.
+- Lỗi: 400 (dữ liệu sai, `phoneNumber` hoặc `email` không hợp lệ), 404, 409 (phòng khám tạm ngừng `isOpen=false`), 500.
 - Nếu có `phoneNumber`: chuẩn hóa sang E.164 (`+84...`), lưu trong `pqs-Tickets` với `smsStatus: "PENDING"`, response trả `phoneMasked` (`+84912***678`). Khi còn ≤ 3 lượt, `pqs-CallNext` xử lý theo `SMS_MODE` (`live` gọi `sns.publish(PhoneNumber=...)` → `SENT` hoặc `FAILED`; `test` ghi `TEST_MODE_NOT_SENT` + `smsPreview`, không giả lập thành công).
+- Nếu có `email` *(Week 3/4)*: đăng ký SNS Subscription với `FilterPolicy: {"ticketId": [ticketId]}` và trả `emailMasked`, `emailStatus` (`PENDING_CONFIRMATION` nếu đăng ký mới, `CONFIRMED` nếu email đã từng xác nhận trước đó và được tự động gộp thêm `ticketId` vào `FilterPolicy`, hoặc `SUBSCRIBE_FAILED` nếu lỗi SNS).
 
 ```json
 {"ticketId": "noi-tong-quat-9", "queueId": "noi-tong-quat", "queueName": "Nội tổng quát",
@@ -92,14 +93,15 @@ Request (body không bắt buộc): `{"requestId": "<8–64 ký tự [A-Za-z0-9-
 
 ### 3.5 `POST /queues/{queueId}/call-next`
 
-Request: `{"action": "complete" | "skip" | "recall" | "finish"}` (mặc định `complete`)
+Request: `{"action": "complete" | "skip" | "recall" | "finish" | "recall-skipped", "ticketNumber": <int, bắt buộc khi action="recall-skipped">}` (mặc định `complete`)
 
-| action | Phiếu đang gọi (nếu đang `CALLED`) | Phiếu kế tiếp |
+| action | Phiếu đang gọi (nếu đang `CALLED`) | Phiếu kế tiếp / mục tiêu |
 |---|---|---|
 | `complete` | → `COMPLETED` | `WAITING` → `CALLED` |
 | `skip` | → `SKIPPED` (vắng mặt) | `WAITING` → `CALLED` |
 | `recall` *(Week 3)* | Giữ `CALLED`, cập nhật `lastCalledAt`, phát WebSocket `recall: true` | Không đổi |
 | `finish` *(Week 3)* | → `COMPLETED`, lưu `finishedAt`, phát WebSocket | Không gọi số mới |
+| `recall-skipped` *(Week 4)* | → `COMPLETED` (nếu đang `CALLED`) | Phiếu `ticketNumber` đang `SKIPPED` và trễ ≤ 10 lượt (`maxCalledNumber - ticketNumber ≤ 10`) → `CALLED`; quá 10 lượt trả `409` |
 
 - 200:
 ```json
@@ -137,7 +139,7 @@ Request: `{"action": "complete" | "skip" | "recall" | "finish"}` (mặc định 
 
 | Bảng | Partition key | Sort key | Thuộc tính | Khác |
 |---|---|---|---|---|
-| `pqs-Queues` | `queueId` (S) | – | `name`, `room`, `prefix`, `avgServiceMinutes`, `isOpen`, `sortOrder`, `lastIssued` (atomic counter), `currentNumber`, `lastCalledAt` | |
+| `pqs-Queues` | `queueId` (S) | – | `name`, `room`, `prefix`, `avgServiceMinutes`, `isOpen`, `sortOrder`, `lastIssued` (atomic counter), `currentNumber`, `maxCalledNumber` *(Week 4)*, `lastCalledAt` | |
 | `pqs-Tickets` | `queueId` (S) | `ticketNumber` (N) | `ticketId`, `displayNumber`, `status`, `notify`, `createdAt`, `calledAt`, `finishedAt`, `notifiedAt` | Bản ghi chống trùng: `queueId = REQ#<requestId>`, `ticketNumber = 0`, `ticketQueueId`, `ticketNumberRef`, `expiresAt` (TTL 24 giờ) |
 | `pqs-Connections` | `connectionId` (S) | – | `queueId`, `connectedAt`, `expiresAt` (TTL 3 giờ) | GSI `queueId-index` (KEYS_ONLY) |
 

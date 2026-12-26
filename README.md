@@ -7,7 +7,7 @@
 | Sinh viên 1 | Phan Minh Nguyệt Anh – 24110004 |
 | Sinh viên 2 | Nguyễn Bảo Ngân – 24110034 |
 | Môi trường | AWS Academy Learner Lab, Region `us-east-1`, tài khoản chung `040942503357` |
-| Thời gian | 4 tuần – hiện tại: **Week 3** |
+| Thời gian | 4 tuần – hiện tại: **Week 4** |
 
 ## 1. Giới thiệu
 
@@ -35,7 +35,9 @@ Serverless, không có máy chủ chạy liên tục:
 | Amazon SNS `pqs-notify` + SNS SMS | Thông báo sắp đến lượt (Email Topic + tích hợp SMS SĐT Việt Nam `+84` với chế độ `live`/`test` do Learner Lab chặn `PinpointSmsVoiceV2`) |
 | AWS CloudFormation | Dựng toàn bộ tài nguyên Week 2 từ `backend/template.yaml` |
 
-Sơ đồ v1 (Week 1): ![Sơ đồ kiến trúc v1](architecture/PatientQueue_Architecture.png)
+Sơ đồ kiến trúc v2 (Week 4 – khớp hệ thống thực tế): ![Sơ đồ kiến trúc v2](architecture/PatientQueue_Architecture_v2.png)
+
+*(Sơ đồ v1 Week 1 lưu tại [architecture/PatientQueue_Architecture.png](architecture/PatientQueue_Architecture.png); file chỉnh sửa v2: [architecture/PatientQueue_Architecture_v2.drawio](architecture/PatientQueue_Architecture_v2.drawio).)*
 
 Lý do chọn dịch vụ: [docs/AWS_Services_List.md](docs/AWS_Services_List.md). Mô tả luồng: [docs/Architecture_Description.md](docs/Architecture_Description.md). Các điểm Week 2 khác sơ đồ v1: [docs/Week2_Report.md](docs/Week2_Report.md) mục 2.
 
@@ -46,7 +48,7 @@ Lý do chọn dịch vụ: [docs/AWS_Services_List.md](docs/AWS_Services_List.md
 ├── architecture/              Sơ đồ kiến trúc (.drawio + .png)
 ├── backend/
 │   ├── template.yaml          CloudFormation: DynamoDB, Lambda, REST API, WebSocket API, SNS (CloudFront: tùy chọn, tắt mặc định)
-│   ├── lambda/                Code Python dùng chung cho 6 Lambda (mỗi function 1 file handler)
+│   ├── lambda/                Code Python dùng chung cho 7 Lambda (mỗi function 1 file handler)
 │   └── test-events/           Event mẫu để bấm Test trên Lambda Console
 ├── frontend/                  Web tĩnh, chia 3 khu vực (xem mục 7)
 │   ├── index.html             Trang chủ: chỉ điều hướng tới 3 khu vực
@@ -68,10 +70,11 @@ Lý do chọn dịch vụ: [docs/AWS_Services_List.md](docs/AWS_Services_List.md
 
 | Lambda | Handler | Route |
 |---|---|---|
+| `pqs-StaffAuthorizer` | `staff_auth.handler` | `POST /staff/login` + API Gateway Lambda Token Authorizer (`Bearer <token>`) |
 | `pqs-CreateTicket` | `create_ticket.handler` | `POST /queues/{queueId}/tickets` |
-| `pqs-GetQueue` | `get_queue.handler` | `GET /queues`, `GET /queues/{queueId}`, `GET /queues/{queueId}/statistics` |
-| `pqs-GetTicket` | `get_ticket.handler` | `GET /tickets/{ticketId}` |
-| `pqs-CallNext` | `call_next.handler` | `POST /queues/{queueId}/call-next` |
+| `pqs-GetQueue` | `get_queue.handler` | `GET /queues`, `GET /queues/{queueId}`, `GET /queues/{queueId}/statistics`, `GET /queues/{queueId}/tickets` |
+| `pqs-GetTicket` | `get_ticket.handler` | `GET /tickets/{ticketId}?code=<accessCode>` |
+| `pqs-CallNext` | `call_next.handler` | `POST /queues/{queueId}/call-next` (`complete`/`skip`/`recall`/`finish`/`recall-skipped`), `PATCH /queues/{queueId}` |
 | `pqs-WebSocketConnect` | `ws_connect.handler` | WebSocket `$connect` (`?queueId=...`) |
 | `pqs-WebSocketDisconnect` | `ws_disconnect.handler` | WebSocket `$disconnect` |
 
@@ -137,7 +140,7 @@ Kiosk có luồng "Đã có lịch hẹn" dùng file `frontend/data/appointments
 
 Hợp đồng API (endpoint, dữ liệu, WebSocket message) ghi trong [docs/API_Contract.md](docs/API_Contract.md). Các trang cũ `kiosk.html`, `staff.html`, `display.html?queueId=…`, `ticket.html?id=…` vẫn mở được, vì chúng tự chuyển hướng sang trang mới.
 
-Trang nhân viên **chưa có xác thực**, nên `deploy.sh` không đưa thư mục `staff/` lên S3 (chỉ chạy trên máy nội bộ). Các nút "Gọi lại", "Hoàn thành riêng", "Tạm dừng / mở lại" đang bị khóa vì backend chưa có API. Tất cả thuộc Week 3.
+Trang nhân viên (`staff/dashboard.html`) đã được bảo vệ bằng **API Gateway Lambda Token Authorizer (`pqs-StaffAuthorizer`, `POST /staff/login` → `Authorization: Bearer <token>`)** và vẫn giữ không đưa lên S3 (`deploy.sh` loại trừ `staff/`). Toàn bộ các nút quản lý (**Gọi số tiếp theo**, **Bỏ qua lượt**, **Gọi lại**, **Hoàn thành riêng**, **Tạm dừng / mở lại nhận số**, và **Gọi lại phiếu đã bỏ qua ≤ 10 lượt**) đều đã mở khóa và hoạt động với API AWS thật.
 
 ## 8. Bảo mật
 
@@ -169,6 +172,6 @@ Lưu ý: xóa stack sẽ **xóa cả dữ liệu** trong 3 bảng DynamoDB. Buck
 | Week 1 | Tìm hiểu dịch vụ, kiến trúc v1, Git, tagging plan, S3 bucket, kiểm tra VPC/LabRole | Hoàn thành – [docs/Week1_Report.md](docs/Week1_Report.md) |
 | Week 2 | Backend serverless trên AWS, giao diện 3 khu vực, kiểm thử | Đã triển khai stack `pqs-week2` (16/12/2026) và kiểm thử TC01–TC10 trên AWS. Code đã commit, worklog đã điền giờ – xem [docs/Week2_Report.md](docs/Week2_Report.md) |
 | Week 3 | Tích hợp, bảo mật (Lambda Authorizer, CORS, `accessCode`), CloudWatch, IaC, SNS Filter Policy | Hoàn thành – [docs/Week3_Report.md](docs/Week3_Report.md), [docs/Week3_Test_Report.md](docs/Week3_Test_Report.md), [docs/Week3_Worklog.md](docs/Week3_Worklog.md) |
-| Week 4 | Kiểm thử tổng thể cuối cùng, sơ đồ kiến trúc v2, chi phí, dọn dẹp, báo cáo, demo | Chưa bắt đầu |
+| Week 4 | Hoàn thiện Phase 1 (tái dùng Gmail SNS, gọi lại phiếu `SKIPPED` ≤ 10 lượt, sơ đồ kiến trúc v2, kiểm thử, chi phí, báo cáo, kịch bản demo) | Đang hoàn tất bàn giao – [docs/Week4_Report.md](docs/Week4_Report.md), [docs/Week4_Test_Report.md](docs/Week4_Test_Report.md), [docs/Week4_Worklog.md](docs/Week4_Worklog.md), [docs/Week4_Demo_Script.md](docs/Week4_Demo_Script.md), [docs/Phase1_Acceptance_Checklist.md](docs/Phase1_Acceptance_Checklist.md) |
 
-Còn lại cho Week 4: sơ đồ kiến trúc v2; deploy & chụp bổ sung minh chứng bản `pqs-StaffAuthorizer` và `accessCode` trên AWS; đánh giá chi phí tổng thể, diễn tập demo và dọn dẹp tài nguyên sau bảo vệ.
+Còn lại trước khi nộp Week 4: nhóm chụp bổ sung ảnh minh chứng Week 4 (`evidence/Week4/`), điền số liệu chi phí thực từ Billing/Learner Lab, bổ sung giờ làm việc thực tế đủ ≥ 8 giờ/sinh viên vào `Week4_Worklog.md` và quay video demo (≤ 10 phút) theo [docs/Week4_Demo_Script.md](docs/Week4_Demo_Script.md).
