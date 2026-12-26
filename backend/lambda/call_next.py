@@ -30,20 +30,22 @@ NOTIFY_AHEAD = int(os.environ.get("NOTIFY_AHEAD", "3"))
 # SMS_MODE: "live" (goi sns.publish PhoneNumber that) hoac "test" (che do kiem thu khi Learner Lab chan sms-voice:*)
 SMS_MODE = os.environ.get("SMS_MODE", "test").lower()
 ACTIONS = {"complete": common.COMPLETED, "skip": common.SKIPPED}
-ALL_ACTIONS = {"complete", "skip", "recall", "finish"}
+ALL_ACTIONS = {"complete", "skip", "recall", "finish", "recall-skipped"}
+MAX_RECALL_SKIPPED_TURNS = int(os.environ.get("MAX_RECALL_SKIPPED_TURNS", "10"))
 
 sns = boto3.client("sns")
 
 
-def _transact(queue_id, current, nxt, prev, prev_status):
+def _transact(queue_id, current, nxt, prev, prev_status, max_called=None):
     t = common.now_iso()
+    high = max(int(max_called or 0), int(current or 0), int(nxt))
     items = [
         {"Update": {
             "TableName": common.QUEUES_TABLE,
             "Key": {"queueId": queue_id},
-            "UpdateExpression": "SET currentNumber = :n, lastCalledAt = :t",
+            "UpdateExpression": "SET currentNumber = :n, maxCalledNumber = :m, lastCalledAt = :t",
             "ConditionExpression": "currentNumber = :c",
-            "ExpressionAttributeValues": {":n": nxt, ":c": current, ":t": t},
+            "ExpressionAttributeValues": {":n": nxt, ":m": high, ":c": current, ":t": t},
         }},
         {"Update": {
             "TableName": common.TICKETS_TABLE,
@@ -377,6 +379,90 @@ def _handle_finish(queue_id, queue, current):
     })
 
 
+def _handle_recall_skipped(queue_id, queue, current, body):
+    """Gọi lại một phiếu đã bị SKIPPED (bệnh nhân đến trễ, không quá MAX_RECALL_SKIPPED_TURNS lượt)."""
+    raw_num = body.get("ticketNumber")
+    if isinstance(raw_num, bool) or not isinstance(raw_num, int) or raw_num < 1:
+        return common.error(400, "ticketNumber phải là số nguyên dương")
+
+    target = common.tickets_table.get_item(Key={"queueId": queue_id, "ticketNumber": raw_num}).get("Item")
+    if not target:
+        return common.error(404, f"Không tìm thấy phiếu số {raw_num} trong phòng khám '{queue_id}'")
+    if target.get("status") != common.SKIPPED:
+        return common.error(409, f"Phiếu {target['displayNumber']} không ở trạng thái Bỏ qua nên không thể gọi lại")
+
+    ref = max(current, int(queue.get("maxCalledNumber", current)))
+    late_turns = max(0, ref - raw_num)
+    if late_turns > MAX_RECALL_SKIPPED_TURNS:
+        return common.error(
+            409,
+            f"Phiếu {target['displayNumber']} đã trễ {late_turns} lượt (vượt quá {MAX_RECALL_SKIPPED_TURNS} lượt), "
+            "không thể gọi lại. Vui lòng hướng dẫn người bệnh lấy số mới",
+        )
+
+    prev = None
+    if current and current != raw_num:
+        prev = common.tickets_table.get_item(Key={"queueId": queue_id, "ticketNumber": current}).get("Item")
+
+    t = common.now_iso()
+    items = [
+        {"Update": {
+            "TableName": common.QUEUES_TABLE,
+            "Key": {"queueId": queue_id},
+            "UpdateExpression": "SET currentNumber = :n, maxCalledNumber = :m, lastCalledAt = :t",
+            "ConditionExpression": "currentNumber = :c",
+            "ExpressionAttributeValues": {":n": raw_num, ":m": ref, ":c": current, ":t": t},
+        }},
+        {"Update": {
+            "TableName": common.TICKETS_TABLE,
+            "Key": {"queueId": queue_id, "ticketNumber": raw_num},
+            "UpdateExpression": "SET #s = :called, calledAt = :t, recalledFromSkipped = :yes REMOVE finishedAt",
+            "ConditionExpression": "#s = :skipped",
+            "ExpressionAttributeNames": {"#s": "status"},
+            "ExpressionAttributeValues": {":called": common.CALLED, ":skipped": common.SKIPPED, ":t": t, ":yes": True},
+        }},
+    ]
+    if prev and prev.get("status") == common.CALLED:
+        items.append({"Update": {
+            "TableName": common.TICKETS_TABLE,
+            "Key": {"queueId": queue_id, "ticketNumber": current},
+            "UpdateExpression": "SET #s = :done, finishedAt = :t",
+            "ConditionExpression": "#s = :called",
+            "ExpressionAttributeNames": {"#s": "status"},
+            "ExpressionAttributeValues": {":done": common.COMPLETED, ":called": common.CALLED, ":t": t},
+        }})
+
+    try:
+        common.dynamodb.meta.client.transact_write_items(TransactItems=items)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "TransactionCanceledException":
+            return common.error(409, "Trạng thái hàng đợi hoặc phiếu vừa thay đổi, vui lòng tải lại")
+        common.log("ERROR", "RECALL_SKIPPED_FAILED", queueId=queue_id, ticketNumber=raw_num, error=str(e))
+        return common.error(500, "Không gọi lại được phiếu đã bỏ qua")
+
+    queue = common.get_queue(queue_id)
+    summary = queue_summary(queue)
+    called = {
+        "ticketId": target["ticketId"],
+        "ticketNumber": raw_num,
+        "displayNumber": target["displayNumber"],
+    }
+    push = _safe_broadcast(queue_id, {"type": "QUEUE_UPDATE", "recalledSkipped": True, "called": called, **summary})
+    common.metric("CallsMade")
+    common.log("INFO", "RECALL_SKIPPED", queueId=queue_id, called=called["displayNumber"],
+               lateTurns=late_turns, previous=current, websocket=push)
+    return common.response(200, {
+        "called": called,
+        "recalledSkipped": True,
+        "lateTurns": late_turns,
+        "previous": {"ticketNumber": current, "status": common.COMPLETED} if (prev and prev.get("status") == common.CALLED) else None,
+        "queue": summary,
+        "websocket": push,
+        "notified": [],
+        "sms": [],
+    })
+
+
 def handler(event, context):
     common.set_request_id(context)
     queue_id = common.path_param(event, "queueId")
@@ -392,7 +478,7 @@ def handler(event, context):
 
     action = body.get("action", "complete")
     if not isinstance(action, str) or action not in ALL_ACTIONS:
-        return common.error(400, "action phải là 'complete', 'skip', 'recall' hoặc 'finish'")
+        return common.error(400, "action phải là 'complete', 'skip', 'recall', 'finish' hoặc 'recall-skipped'")
 
     queue = common.get_queue(queue_id)
     if not queue:
@@ -403,6 +489,8 @@ def handler(event, context):
         return _handle_recall(queue_id, queue, current)
     if action == "finish":
         return _handle_finish(queue_id, queue, current)
+    if action == "recall-skipped":
+        return _handle_recall_skipped(queue_id, queue, current, body)
 
     nxt = common.waiting_tickets(queue_id, current, limit=1)
     if not nxt:
@@ -413,7 +501,7 @@ def handler(event, context):
         prev = common.tickets_table.get_item(Key={"queueId": queue_id, "ticketNumber": current}).get("Item")
 
     try:
-        _transact(queue_id, current, nxt_number, prev, ACTIONS[action])
+        _transact(queue_id, current, nxt_number, prev, ACTIONS[action], queue.get("maxCalledNumber"))
     except ClientError as e:
         if e.response["Error"]["Code"] == "TransactionCanceledException":
             common.log("WARN", "CALL_NEXT_CONFLICT", queueId=queue_id, current=current, next=nxt_number)

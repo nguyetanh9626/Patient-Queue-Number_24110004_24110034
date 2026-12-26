@@ -223,8 +223,8 @@ Resources:
           CONNECTIONS_TABLE: !Ref ConnectionsTable
           TOPIC_ARN: !Ref NotifyTopic
           ALLOWED_ORIGIN: !Ref AllowedOrigin
-          TOPIC_ARN: !Ref NotifyTopic
           NOTIFY_AHEAD: "3"
+          MAX_RECALL_SKIPPED_TURNS: "10"
           SMS_MODE: !Ref SmsMode
           WS_ENDPOINT: !Sub https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}
       Tags:

@@ -3,8 +3,8 @@
 Một function phục vụ 3 route (cùng là thao tác đọc bảng Queues/Tickets):
 - GET /queues                          danh sách phòng khám (cho kiosk)
 - GET /queues/{queueId}                số đang gọi, danh sách số đang chờ, thời gian chờ ước tính
-- GET /queues/{queueId}/statistics     thống kê số phiếu theo trạng thái (nhân viên, cần x-api-key)
-- GET /queues/{queueId}/tickets        danh sách phiếu gần nhất (Week 3, nhân viên, cần x-api-key)
+- GET /queues/{queueId}/statistics     thống kê số phiếu theo trạng thái (nhân viên, bảo vệ bởi pqs-StaffAuthorizer)
+- GET /queues/{queueId}/tickets        danh sách phiếu gần nhất (Week 3/4, nhân viên, bảo vệ bởi pqs-StaffAuthorizer)
                                        ?status=WAITING|CALLED|COMPLETED|SKIPPED&limit=1..200
 """
 from boto3.dynamodb.conditions import Attr, Key
@@ -27,6 +27,7 @@ def queue_summary(queue):
         "room": queue.get("room", ""),
         "isOpen": queue.get("isOpen", True),
         "currentNumber": current,
+        "maxCalledNumber": max(current, int(queue.get("maxCalledNumber", current))),
         "currentDisplay": common.display_number(queue, current) if current else None,
         "lastIssued": int(queue.get("lastIssued", 0)),
         "waitingCount": count,

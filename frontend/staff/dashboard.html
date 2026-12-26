@@ -112,7 +112,7 @@
         <div class="card">
           <h2><svg class="i" aria-hidden="true"><use href="../assets/icons.svg#building"/></svg>Phòng khám<span class="right">dữ liệu bảng pqs-Queues</span></h2>
           <div class="scroll" style="max-height:none"><table class="tbl" id="cl-table"></table></div>
-          <p class="todo-note">Bấm <b>Tạm dừng</b> / <b>Mở lại</b> để khóa hoặc mở tiếp nhận số mới cho từng phòng khám (<code>PATCH /queues/{id}</code>, có bảo vệ <code>x-api-key</code>). Người đã lấy số vẫn tiếp tục được gọi theo thứ tự.</p>
+          <p class="todo-note">Bấm <b>Tạm dừng</b> / <b>Mở lại</b> để khóa hoặc mở tiếp nhận số mới cho từng phòng khám (<code>PATCH /queues/{id}</code>, bảo vệ bởi <code>pqs-StaffAuthorizer</code> – Bearer token). Người đã lấy số vẫn tiếp tục được gọi theo thứ tự.</p>
         </div>
       </section>
 
@@ -133,6 +133,6 @@
 
   <script src="../config.js"></script>
   <script src="../assets/api.js?v=7"></script>
-  <script src="../assets/staff-dashboard.js?v=9"></script>
+  <script src="../assets/staff-dashboard.js?v=11"></script>
 </body>
 </html>

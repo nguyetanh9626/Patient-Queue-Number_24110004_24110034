@@ -1,13 +1,13 @@
-// Dashboard nhân viên y tế (Week 3):
+// Dashboard nhân viên y tế (Week 3/4):
 //   GET /queues, GET /queues/{id} (công khai)
-//   GET /queues/{id}/statistics, GET /queues/{id}/tickets, POST /queues/{id}/call-next (cần x-api-key)
+//   GET /queues/{id}/statistics, GET /queues/{id}/tickets, POST /queues/{id}/call-next, PATCH /queues/{id} (cần Authorization: Bearer <token>)
 //   + WebSocket QUEUE_UPDATE.
 // Mọi trạng thái hiển thị đều đọc lại từ backend sau mỗi thao tác; không tự đổi trạng thái trên giao diện.
 startClock($("clock"));
 
 const VIEWS = { overview: "Tổng quan", queue: "Quản lý hàng đợi", clinics: "Quản lý phòng khám", stats: "Thống kê lượt khám" };
 const POLL_MS = 15000;       // lấy số mới không phát WebSocket -> tải lại định kỳ
-const TICKET_WINDOW = 50;    // Week 3: đọc 1 lần bằng GET /queues/{id}/tickets?limit=50 (trước đây gọi 40 request)
+const TICKET_WINDOW = 200;   // Week 4: tăng lên 200 (tối đa của API GET /queues/{id}/tickets) để hiển thị toàn bộ phiếu
 const SHIFTS = [["Sáng (07–12)", 7, 12], ["Chiều (12–17)", 12, 17]];
 
 let queues = [], sums = {}, stats = {}, tickets = {}, view = "overview", queueId = null;
@@ -195,21 +195,36 @@ function renderQueue() {
   $("openDisplay").href = `../display/${DISPLAY_FILES[queueId] || queueId}.html`;
 
   // Bảng phiếu
-  const pos = new Map(s.waiting.map((w2, i) => [w2.ticketNumber, i + 1]));
+  const waitingSorted = list.filter((x) => x.status === "WAITING").sort((a, b) => a.ticketNumber - b.ticketNumber);
+  const pos = new Map(waitingSorted.map((w2, i) => [w2.ticketNumber, i + 1]));
   const term = $("search").value.trim().toLowerCase();
   const rows = list.filter((t) => (filter === "ALL" || t.status === filter) &&
                                   (!term || t.ticketId.includes(term) || t.displayNumber.toLowerCase().includes(term)));
-  $("t-note").textContent = `${list.length} phiếu gần nhất · đọc lúc ${new Date().toLocaleTimeString("vi-VN")}`;
+  $("t-note").textContent = `${rows.length}/${list.length} phiếu · đọc lúc ${new Date().toLocaleTimeString("vi-VN")}`;
   if (!list.length) { $("t-box").replaceChildren(stateBox(tickets[queueId] ? "empty" : "loading", tickets[queueId] ? "Chưa có phiếu nào." : "Đang tải danh sách phiếu…")); return; }
   if (!rows.length) { $("t-box").replaceChildren(stateBox("empty", "Không có phiếu khớp bộ lọc.")); return; }
   const t = el("table", { className: "tbl", id: "t-table" });
   $("t-box").replaceChildren(t);
+  const refNum = Math.max(s.currentNumber || 0, s.maxCalledNumber || 0);
   table("t-table", ["Số thứ tự", "Thời gian lấy số", "Vị trí", "Trạng thái", "Thao tác"], rows.map((x) => {
     const vs = x.status === "WAITING" && pos.get(x.ticketNumber) <= 3 ? "SOON" : x.status;
     const codeParam = x.accessCode ? `&code=${encodeURIComponent(x.accessCode)}` : "";
     const link = el("a", { href: `../patient/ticket.html?id=${encodeURIComponent(x.ticketId)}${codeParam}`, target: "_blank", rel: "noopener" }, "Xem phiếu");
+    const actions = el("span");
+    actions.style.cssText = "display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap";
+    actions.append(link);
+    if (x.status === "SKIPPED") {
+      const late = Math.max(0, refNum - x.ticketNumber);
+      if (late <= 10) {
+        const btn = el("button", { className: "btn outline small", type: "button", disabled: busy, title: `Gọi lại phiếu đến trễ (trễ ${late}/10 lượt)` }, "Gọi lại");
+        btn.onclick = () => recallSkipped(x, late);
+        actions.append(btn);
+      } else {
+        actions.append(el("small", { className: "muted", title: `Đã trễ ${late} lượt (tối đa 10 lượt)` }, `Quá 10 lượt`));
+      }
+    }
     return [x.displayNumber, new Date(x.createdAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }),
-            x.status === "WAITING" ? `Thứ ${pos.get(x.ticketNumber) ?? "?"}` : "–", badge(vs, STATUS[vs]), link];
+            x.status === "WAITING" ? `Thứ ${pos.get(x.ticketNumber) ?? "?"}` : "–", badge(vs, STATUS[vs]), actions];
   }));
   t.querySelectorAll("tbody tr").forEach((tr, i) => { if (rows[i].status === "CALLED") tr.className = "current"; });
 }
@@ -279,6 +294,34 @@ async function callNext(action) {
     feed(text, "ok");
   } catch (e) {
     const text = /409/.test(e.message) || /người khác|không còn|không có số/i.test(e.message) ? `${e.message}. Dữ liệu đã được tải lại.` : `Thao tác không thành công: ${e.message}`;
+    $("msg").className = "notice err"; $("msg").replaceChildren(icon("alert"), el("span", {}, text));
+    feed(text, "err");
+  }
+  busy = false;
+  delete tickets[queueId];
+  await refresh();
+}
+
+async function recallSkipped(ticket, late) {
+  const s = sums[queueId], st = stats[queueId];
+  if (busy) return;
+  const serving = st && st.byStatus.CALLED > 0;
+  const note = serving ? ` (Số đang phục vụ ${s.currentDisplay} sẽ được ghi Hoàn thành.)` : "";
+  if (!confirm(`Gọi lại phiếu đã bỏ qua ${ticket.displayNumber} (trễ ${late}/10 lượt)?${note}`)) return;
+  busy = true; renderQueue();
+  $("msg").className = "notice info"; $("msg").replaceChildren(icon("info"), el("span", { className: "loading" }, `Đang gọi lại ${ticket.displayNumber}…`));
+  try {
+    const r = await api(`/queues/${queueId}/call-next`, {
+      method: "POST",
+      staff: true,
+      body: JSON.stringify({ action: "recall-skipped", ticketNumber: ticket.ticketNumber }),
+    });
+    const prev = r.previous ? `${s.currentDisplay} → hoàn thành. ` : "";
+    const text = `${prev}Đã gọi lại phiếu bỏ qua ${r.called.displayNumber} (trễ ${r.lateTurns} lượt), gửi tới ${r.websocket.sent} màn hình.`;
+    $("msg").className = "notice ok"; $("msg").replaceChildren(icon("check"), el("span", {}, text));
+    feed(text, "ok");
+  } catch (e) {
+    const text = `Không gọi lại được ${ticket.displayNumber}: ${e.message}`;
     $("msg").className = "notice err"; $("msg").replaceChildren(icon("alert"), el("span", {}, text));
     feed(text, "err");
   }

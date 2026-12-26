@@ -297,6 +297,46 @@ class LambdaLogicTest(unittest.TestCase):
         self.assertEqual(patch({"isOpen": "no"})["statusCode"], 400)
         self.assertEqual(patch({"isOpen": False}, q="khong-ton-tai")["statusCode"], 404)
 
+    def test_w3_recall_skipped_within_10_turns(self):
+        """Gọi lại phiếu SKIPPED khi trễ <= 10 lượt -> 200; trễ > 10 lượt -> 409; sau đó gọi tiếp vẫn đúng số chờ."""
+        codes = {}
+        for _ in range(14):
+            _, b = self.take()
+            codes[b["ticketId"]] = b["accessCode"]
+
+        # Gọi 1, bỏ qua 1 (gọi 2), bỏ qua 2 (gọi 3), sau đó gọi tiếp tới 12
+        self.assertEqual(self.cn_call()[0], 200)                   # gọi 1
+        self.assertEqual(self.cn_call({"action": "skip"})[0], 200) # 1 -> SKIPPED, gọi 2
+        self.assertEqual(self.cn_call({"action": "skip"})[0], 200) # 2 -> SKIPPED, gọi 3
+        for _ in range(9):
+            self.assertEqual(self.cn_call()[0], 200)               # gọi 4..12 (current = 12, maxCalled = 12)
+
+        # Phiếu 1 trễ 12 - 1 = 11 lượt (> 10) -> từ chối 409
+        s1, _ = self.cn_call({"action": "recall-skipped", "ticketNumber": 1})
+        self.assertEqual(s1, 409)
+
+        # Phiếu 2 trễ 12 - 2 = 10 lượt (<= 10) -> cho phép gọi lại (200), phiếu 12 -> COMPLETED, phiếu 2 -> CALLED
+        s2, b2 = self.cn_call({"action": "recall-skipped", "ticketNumber": 2})
+        self.assertEqual((s2, b2["recalledSkipped"], b2["lateTurns"]), (200, True, 10))
+        self.assertEqual(b2["called"]["displayNumber"], "NTQ-002")
+        self.assertEqual(b2["previous"], {"ticketNumber": 12, "status": "COMPLETED"})
+        self.assertEqual(b2["queue"]["maxCalledNumber"], 12)
+        _, t2 = self.get_t("noi-tong-quat-2", codes["noi-tong-quat-2"])
+        self.assertEqual(t2["status"], "CALLED")
+
+        # Trong lúc đang phục vụ lại số 2 (current=2, nhưng maxCalled=12), phiếu 1 vẫn trễ 11 lượt -> vẫn 409
+        self.assertEqual(self.cn_call({"action": "recall-skipped", "ticketNumber": 1})[0], 409)
+
+        # Gọi tiếp sau khi xong số 2 -> nhảy đúng sang số 13 đang WAITING (không gọi lại 3..12)
+        s_next, b_next = self.cn_call()
+        self.assertEqual((s_next, b_next["called"]["ticketNumber"]), (200, 13))
+
+        # Validation: phiếu không phải SKIPPED -> 409; ticketNumber sai -> 400; không tồn tại -> 404
+        self.assertEqual(self.cn_call({"action": "recall-skipped", "ticketNumber": 3})[0], 409)
+        self.assertEqual(self.cn_call({"action": "recall-skipped", "ticketNumber": 0})[0], 400)
+        self.assertEqual(self.cn_call({"action": "recall-skipped", "ticketNumber": True})[0], 400)
+        self.assertEqual(self.cn_call({"action": "recall-skipped", "ticketNumber": 999})[0], 404)
+
     def test_w3_sms_phone_validation_and_modes(self):
         """Kiểm tra SĐT Việt Nam (+84 / 0), chế độ test (TEST_MODE_NOT_SENT) và chế độ live (SENT / FAILED)."""
         from botocore.exceptions import ClientError
@@ -372,6 +412,32 @@ class LambdaLogicTest(unittest.TestCase):
         self.ct.sns.subscribe = fail_sub
         s2, b2 = self.take(email="user2@example.com")
         self.assertEqual((s2, b2["emailStatus"]), (201, "SUBSCRIBE_FAILED"))
+
+        # Dùng lại cùng 1 Gmail đã confirm trước đó -> tự gộp ticketId vào FilterPolicy, trả CONFIRMED
+        from botocore.exceptions import ClientError
+        sub_arn = "arn:aws:sns:us-east-1:040942503357:pqs-notify:sub-123"
+        updated_policies = []
+
+        def dup_sub(**kw):
+            raise ClientError(
+                {"Error": {"Code": "InvalidParameter", "Message": "Invalid parameter: Attributes Reason: Subscription already exists with different attributes"}},
+                "Subscribe",
+            )
+        self.ct.sns.subscribe = dup_sub
+        self.ct.sns.list_subscriptions_by_topic = lambda **kw: {
+            "Subscriptions": [{"Protocol": "email", "Endpoint": "testuser@gmail.com", "SubscriptionArn": sub_arn}]
+        }
+        self.ct.sns.get_subscription_attributes = lambda **kw: {
+            "Attributes": {"FilterPolicy": json.dumps({"ticketId": ["noi-tong-quat-1"]})}
+        }
+        self.ct.sns.set_subscription_attributes = lambda **kw: updated_policies.append(kw)
+        s3, b3 = self.take(email="testuser@gmail.com")
+        self.assertEqual((s3, b3["emailStatus"]), (201, "CONFIRMED"))
+        self.assertEqual(len(updated_policies), 1)
+        self.assertEqual(
+            json.loads(updated_policies[0]["AttributeValue"]),
+            {"ticketId": ["noi-tong-quat-1", "noi-tong-quat-3"]},
+        )
 
     def test_w3_staff_authorizer_and_ticket_access_code(self):
         """Đăng nhập nhân viên, API Gateway Lambda Authorizer và mã xác minh tra cứu phiếu."""
