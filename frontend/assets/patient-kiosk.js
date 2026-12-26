@@ -186,9 +186,13 @@ function showTicket(t) {
   const hasEmail = Boolean(t.emailMasked);
   for (const id of ["r-email-l", "r-email"]) $(id).hidden = !hasEmail;
   if (hasEmail) {
-    $("r-email").textContent = t.emailStatus === "PENDING_CONFIRMATION"
-      ? `${t.emailMasked} – mở Gmail bấm "Confirm subscription" để nhận thông báo`
-      : `${t.emailMasked} (${t.emailStatus || "–"})`;
+    if (t.emailStatus === "PENDING_CONFIRMATION") {
+      $("r-email").textContent = `${t.emailMasked} – mở Gmail bấm "Confirm subscription" để nhận thông báo`;
+    } else if (t.emailStatus === "CONFIRMED") {
+      $("r-email").textContent = `${t.emailMasked} – đã xác nhận trước đó, sẽ tự nhận thông báo khi còn ≤ 3 lượt`;
+    } else {
+      $("r-email").textContent = `${t.emailMasked} (${t.emailStatus || "–"})`;
+    }
   }
   const hasPhone = Boolean(t.phoneMasked);
   for (const id of ["r-phone-l", "r-phone"]) $(id).hidden = !hasPhone;

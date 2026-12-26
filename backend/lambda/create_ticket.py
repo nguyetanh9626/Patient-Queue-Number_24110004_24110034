@@ -67,6 +67,67 @@ def _result(queue, ticket, duplicate=False):
     }
 
 
+def _find_email_subscription(email_norm):
+    """Tìm subscription theo email trong TOPIC_ARN (hỗ trợ phân trang NextToken)."""
+    token = None
+    while True:
+        params = {"TopicArn": TOPIC_ARN}
+        if token:
+            params["NextToken"] = token
+        resp = sns.list_subscriptions_by_topic(**params)
+        for sub in resp.get("Subscriptions", []):
+            if sub.get("Protocol") == "email" and (sub.get("Endpoint") or "").lower() == email_norm:
+                return sub.get("SubscriptionArn", "")
+        token = resp.get("NextToken")
+        if not token:
+            return None
+
+
+def _subscribe_email(email_norm, ticket_id):
+    """Đăng ký SNS email kèm FilterPolicy theo ticketId.
+
+    Nếu email đã từng đăng ký trên topic (dùng lại cùng 1 Gmail không cần +1):
+    - Đã xác nhận (ARN thật): tự gộp thêm ticketId vào FilterPolicy -> trả "CONFIRMED".
+    - Đang chờ xác nhận (PendingConfirmation): giữ "PENDING_CONFIRMATION".
+    """
+    try:
+        resp = sns.subscribe(
+            TopicArn=TOPIC_ARN,
+            Protocol="email",
+            Endpoint=email_norm,
+            Attributes={"FilterPolicy": json.dumps({"ticketId": [ticket_id]})},
+        )
+        arn = resp.get("SubscriptionArn", "")
+        return "CONFIRMED" if arn.startswith("arn:aws:sns:") else "PENDING_CONFIRMATION"
+    except ClientError as e:
+        if "different attributes" not in str(e).lower():
+            raise
+        sub_arn = _find_email_subscription(email_norm)
+        if not sub_arn:
+            raise
+        if not sub_arn.startswith("arn:aws:sns:"):
+            return "PENDING_CONFIRMATION"
+        attrs = sns.get_subscription_attributes(SubscriptionArn=sub_arn).get("Attributes", {})
+        raw_policy = attrs.get("FilterPolicy")
+        if raw_policy:
+            try:
+                policy = json.loads(raw_policy)
+            except ValueError:
+                policy = {}
+            ids = policy.get("ticketId")
+            if not isinstance(ids, list):
+                ids = []
+            if ticket_id not in ids:
+                ids.append(ticket_id)
+            policy["ticketId"] = ids[-20:]
+            sns.set_subscription_attributes(
+                SubscriptionArn=sub_arn,
+                AttributeName="FilterPolicy",
+                AttributeValue=json.dumps(policy),
+            )
+        return "CONFIRMED"
+
+
 def handler(event, context):
     common.set_request_id(context)
     queue_id = common.path_param(event, "queueId")
@@ -180,15 +241,22 @@ def handler(event, context):
         return common.error(500, "Lưu phiếu thất bại, vui lòng thử lại")
 
     # Nếu người bệnh nhập email -> đăng ký SNS Subscription kèm FilterPolicy theo đúng ticketId
+    # (hoặc tự cập nhật FilterPolicy nếu email này đã từng đăng ký trước đó)
     if email_norm and TOPIC_ARN:
         try:
-            sns.subscribe(
-                TopicArn=TOPIC_ARN,
-                Protocol="email",
-                Endpoint=email_norm,
-                Attributes={"FilterPolicy": json.dumps({"ticketId": [ticket["ticketId"]]})},
-            )
-            common.log("INFO", "EMAIL_SUBSCRIBED", ticketId=ticket["ticketId"], email=ticket["emailMasked"])
+            new_status = _subscribe_email(email_norm, ticket["ticketId"])
+            if new_status != ticket["emailStatus"]:
+                ticket["emailStatus"] = new_status
+                try:
+                    common.tickets_table.update_item(
+                        Key={"queueId": queue_id, "ticketNumber": number},
+                        UpdateExpression="SET emailStatus = :st",
+                        ExpressionAttributeValues={":st": new_status},
+                    )
+                except ClientError:
+                    pass
+            common.log("INFO", "EMAIL_SUBSCRIBED", ticketId=ticket["ticketId"],
+                       email=ticket["emailMasked"], status=ticket["emailStatus"])
         except Exception as e:
             err_msg = str(e)[:200]
             ticket["emailStatus"] = "SUBSCRIBE_FAILED"

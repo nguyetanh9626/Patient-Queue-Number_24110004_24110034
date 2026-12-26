@@ -49,7 +49,9 @@ async function load() {
   if (hasEmail) {
     const elabel = t.emailStatus === "PENDING_CONFIRMATION"
       ? "Đã gửi thư xác nhận (bấm Confirm subscription trong Gmail)"
-      : t.emailStatus === "SUBSCRIBE_FAILED" ? "Đăng ký email thất bại" : (t.emailStatus || "Đã đăng ký");
+      : t.emailStatus === "CONFIRMED"
+        ? "Đã xác nhận, sẽ nhận thông báo khi còn ≤ 3 lượt"
+        : t.emailStatus === "SUBSCRIBE_FAILED" ? "Đăng ký email thất bại" : (t.emailStatus || "Đã đăng ký");
     $("email-st").textContent = `${t.emailMasked || ""} · ${elabel}`;
   }
   const hasSms = Boolean(t.phoneMasked || t.smsStatus);
