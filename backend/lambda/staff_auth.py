@@ -103,8 +103,8 @@ def login_handler(event, context):
     if not isinstance(username, str) or not isinstance(password, str) or not username.strip() or not password:
         return common.error(400, "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu")
 
-    ok_user = hmac.compare_digest(username.strip(), STAFF_USERNAME)
-    ok_pass = hmac.compare_digest(password, STAFF_PASSWORD)
+    ok_user = hmac.compare_digest(username.strip().encode("utf-8"), STAFF_USERNAME.encode("utf-8"))
+    ok_pass = hmac.compare_digest(password.encode("utf-8"), STAFF_PASSWORD.encode("utf-8"))
     if not (ok_user and ok_pass):
         common.log("WARN", "STAFF_LOGIN_FAILED", username=username.strip()[:40])
         return common.error(401, "Tên đăng nhập hoặc mật khẩu không đúng")
