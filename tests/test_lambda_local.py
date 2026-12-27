@@ -479,6 +479,45 @@ class LambdaLogicTest(unittest.TestCase):
         )
         self.assertEqual(self.get_t(tid)[0], 200)
 
+    def test_w4_ticket_lifecycle_soon_email_and_called(self):
+        """Vòng đời phiếu: >3 lượt (WAITING) -> <=3 lượt (nhận Email SNS + peopleAhead<=3) -> tới lượt (CALLED)."""
+        published = []
+        self.ct.sns.subscribe = lambda **kw: {"SubscriptionArn": "arn:aws:sns:us-east-1:040942503357:pqs-notify:sub-1"}
+        self.cn.sns.publish = lambda **kw: published.append(kw) or {"MessageId": "m-1"}
+
+        # Lấy 6 phiếu: phiếu 6 có nhập email (ban đầu có 5 người phía trước -> >3 lượt)
+        for _ in range(5):
+            self.take()
+        s6, b6 = self.take(email="patient6@gmail.com")
+        self.assertEqual((s6, b6["emailStatus"], b6["peopleAhead"]), (201, "CONFIRMED", 5))
+        tid, code = b6["ticketId"], b6["accessCode"]
+
+        # Gọi số 1 -> phiếu 6 còn 4 người phía trước (>3) -> chưa gửi SNS
+        self.assertEqual(self.cn_call()[1]["notified"], [])
+        _, t = self.get_t(tid, code)
+        self.assertEqual((t["status"], t["peopleAhead"]), ("WAITING", 4))
+
+        # Gọi số 2 -> phiếu 6 còn 3 người phía trước (<=3, Sắp đến lượt) -> vẫn chưa vào top 3 waiting_tickets(limit=3)
+        # Gọi số 3 -> phiếu 6 vào top 3 (position=3, peopleAhead=2) -> kích hoạt gửi Email SNS đúng 1 lần!
+        self.cn_call()
+        _, t_soon3 = self.get_t(tid, code)
+        self.assertEqual((t_soon3["status"], t_soon3["peopleAhead"]), ("WAITING", 3))
+        r3 = self.cn_call()[1]
+        self.assertEqual(r3["notified"], ["NTQ-006"])
+        self.assertEqual(len(published), 1)
+        self.assertEqual(published[0]["MessageAttributes"]["ticketId"]["StringValue"], tid)
+        self.assertIn("NTQ-006", published[0]["Subject"])
+        _, t_soon2 = self.get_t(tid, code)
+        self.assertEqual((t_soon2["status"], t_soon2["peopleAhead"]), ("WAITING", 2))
+
+        # Gọi tiếp số 4, 5, rồi tới đúng số 6 -> trạng thái chuyển sang CALLED, không gửi trùng email
+        self.cn_call(); self.cn_call()
+        r6 = self.cn_call()[1]
+        self.assertEqual(r6["called"]["displayNumber"], "NTQ-006")
+        self.assertEqual(len(published), 1)
+        _, t_called = self.get_t(tid, code)
+        self.assertEqual((t_called["status"], t_called["peopleAhead"], t_called["estimatedWaitMinutes"]), ("CALLED", 0, 0))
+
 
 def call_qs(fn, resource, path_params, qs):
     ev = api_event(resource, path_params)
