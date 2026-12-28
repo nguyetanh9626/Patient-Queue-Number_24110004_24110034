@@ -33,9 +33,10 @@ Cập nhật mỗi khi tạo hoặc xóa tài nguyên. Chỉ ghi giá trị **th
 | Instance profile | `LabInstanceProfile` | Có sẵn của Lab; dự án không dùng EC2 | `evidence/Week1/week1_output_20261209_1123.txt` |
 | VPC | Default VPC `vpc-0086653603a1bb696` | CIDR `172.31.0.0/16`, 6 subnet mặc định. Dự án Serverless không đặt Lambda trong VPC riêng để tránh tốn NAT Gateway | `evidence/Week1/VPC/` |
 
-## 3. Tài nguyên đã xóa (sau khi hoàn tất bảo vệ/demo mới điền)
+## 3. Tài nguyên đã xóa (sau khi hoàn tất demo ngày 28/12/2026)
 
 | Loại | Tên / ID | Ngày xóa | Người xóa | Minh chứng |
 |---|---|---|---|---|
 | `StaffApiKey` / `StaffUsagePlan` | `pqs-staff-key` (đợt thử 23/12) | 25/12/2026 | Nhóm (qua CloudFormation update) | `evidence/Week3/Testing/deploy_output_auth_20261225_0304.txt` |
-| *(Các tài nguyên chính giữ nguyên tới khi hoàn thành demo và bảo vệ)* | | | | |
+| CloudFormation Stack `pqs-week2` | Toàn bộ 7 Lambda, 3 bảng DynamoDB, REST/WS API, SNS `pqs-notify`, 4 CloudWatch Alarms, `pqs-dashboard` | 28/12/2026 22:50 | Nhóm (qua CloudShell `delete-stack`) | `evidence/Week4/13_cleanup_delete_stack_s3_part1_20261228.jpg` |
+| Amazon S3 Bucket | `pqs-web-040942503357-us-east-1` (đã xóa `web/`, `deploy/` và `s3 rb --force`) | 28/12/2026 22:50 | Nhóm (qua CloudShell `s3 rm` & `s3 rb`) | `evidence/Week4/14_cleanup_remove_bucket_complete_20261228.jpg` |

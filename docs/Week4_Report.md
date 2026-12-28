@@ -7,7 +7,7 @@
 | Giảng viên hướng dẫn | Huỳnh Xuân Phụng |
 | Nhóm thực hiện | 24110004 – Phan Minh Nguyệt Anh; 24110034 – Nguyễn Bảo Ngân |
 | Môi trường AWS | AWS Academy Learner Lab · Account `040942503357` · Region `us-east-1` · Stack `pqs-week2` |
-| Link Google Drive *(Báo cáo Word & Video Demo)* | `https://drive.google.com/...` *(nhóm dán link thư mục `P887_24110004_24110034` trên Drive vào đây; không push file Word/Video dung lượng lớn lên Git)* |
+| Link Google Drive *(Báo cáo Word/PDF & Video Demo)* | [Thư mục nộp bài P887_24110004_24110034](https://drive.google.com/drive/folders/1psaaJ19-K7kg5Oc43M9D8u8php4Q7b5O?usp=sharing) *(không push file Word/Video dung lượng lớn lên Git)* |
 
 ---
 
